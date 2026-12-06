@@ -3,6 +3,15 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.14.4-alpha] - 2026-12-06
+
+### 变更
+
+- `CENTER_IMAGE_TAG` → `v0.39.0-alpha`：制品发布支持 `wist-approve`，与 agentd 同口径三平台
+  一次录入；中心镜像并提供下载，供网关「审批终端安装包」按平台取件。
+- `CENTER_WEB_IMAGE_TAG` → `v0.33.0-alpha`：安装包管理 / 录入新增「审批终端（wist-approve）」；
+  实例卡片隔离改两步确认、卡片布局整理；「发布计划」页移除「已部署版本」区块。
+
 ## [0.14.3-alpha] - 2026-12-02
 
 ### 变更
