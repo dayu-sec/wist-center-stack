@@ -3,6 +3,15 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.14.5-alpha] - 2026-12-06
+
+### 变更
+
+- `CENTER_IMAGE_TAG` → `v0.40.0-alpha`：发布通道新增计划动作 `push-approver-package`，
+  中心把 `wist-approve` 三平台制品（全平台清单 + 摘要）下发给网关。
+- `CENTER_WEB_IMAGE_TAG` → `v0.34.0-alpha`：发布页「运行时」新增「③ 审批终端包下发」，
+  内容与配置页签顺延为 ④ 知识库 / ⑤ wparse-rules / ⑥ wparse-infra。
+
 ## [0.14.4-alpha] - 2026-12-06
 
 ### 变更
