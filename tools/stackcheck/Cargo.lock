@@ -441,9 +441,9 @@ dependencies = [
 
 [[package]]
 name = "wist-stackcheck-core"
-version = "0.3.0"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8ff1b850d095973a96d9c9e3b7afa998bc6c45a5caef6d45e9b8be204995eb19"
+checksum = "0b1aba0ce4432037fa8011651623f7495c20fd52c9b1e69cfbcc0fa60871d27d"
 dependencies = [
  "serde",
  "serde_json",

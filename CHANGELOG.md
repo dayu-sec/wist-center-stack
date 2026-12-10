@@ -3,6 +3,29 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.14.7-alpha] - 2026-12-10
+
+**跟版中心 0.41.0 / 前端 0.34.1：开放面角色收敛为 `api`，接口可用性页能直接复制示例。**
+
+### 变更
+
+- `CENTER_IMAGE_TAG` → **`v0.41.0-alpha`**：开放面要求角色 `investigation:run` → `api`
+  （兼容期旧名仍放行，错误码 `investigation_role_required` 不变）；
+  `credentials.known_roles` 默认收敛为 `["admin","api"]`。
+- `CENTER_WEB_IMAGE_TAG` → **`v0.34.1-alpha`**：接口可用性页按 `api` 角色说明、
+  逐接口标出要什么令牌、探活地址标注「本机回环」。
+- ⚠ **现场顺序**：先升级中心（0.41.0 起才允许「有对外地址、没 `open_addr`」），
+  再升前端 —— 旧中心对那种组合是拒启的。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步抬档。
+- `tools/stackcheck` 的 `wist-stackcheck-core` 跟到 **0.3.2**（纯对齐，判据输出无差异：
+  中心栈不跑 `prereq.container_gid` / `layout.bind_source_type`）。
+
+### 升级注意
+
+- 已接入 wist-cred 的现场：`cred.toml` 的 `roles` 不改也能用（旧名兼容）；
+  但**重新签券**时会按新词汇表渲染，建议顺手改成 `--roles 'admin,api'`。
+- 开放面若只声明了域名、还没开 listener：0.41.0 起可以启动，控制台会显示对外地址与 curl 示例。
+
 ## [0.14.6-alpha] - 2026-12-10
 
 **跟版核心引擎 `wist-stackcheck-core` 0.3.0：栈结构（路径 / 挂载 / 身份 / TLS 面）也是数据。**
