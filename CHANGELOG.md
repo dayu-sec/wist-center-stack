@@ -3,6 +3,25 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.14.8-alpha] - 2026-12-10
+
+**跟版中心 0.42.0 / 前端 0.34.2：开放面只看角色，页面里能直接验证接口。**
+
+### 变更
+
+- `CENTER_IMAGE_TAG` → **`v0.42.0-alpha`**：开放面不再做对象级授权（带 `api` 角色即全量，
+  `resources` 不参与判定）；开放面响应补 CORS，预检 `OPTIONS` 直接 `204`。
+- `CENTER_WEB_IMAGE_TAG` → **`v0.34.2-alpha`**：接口可用性页新增 token 输入框与逐接口「试一试」
+  （浏览器直连开放面，依赖上面的 CORS）。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步抬档。
+
+### 升级注意
+
+- 只升前端不升中心：页面的「试一试」会 `failed to fetch`（跨域），其余功能不受影响。
+- ⚠ 中心 0.42 起任何 `api` 令牌都能查 / 下发到**全部客户**的机器；收口手段只剩「不发 `api` 角色」。
+- 现场凭据的 `subject` 目前全是 `default`：幂等键按 `subject` 分命名空间，
+  **不同调用方用同一个 `Idempotency-Key` 会串号**，建议签发时按调用方给 subject。
+
 ## [0.14.7-alpha] - 2026-12-10
 
 **跟版中心 0.41.0 / 前端 0.34.1：开放面角色收敛为 `api`，接口可用性页能直接复制示例。**
