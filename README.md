@@ -355,10 +355,10 @@ https://<wp-git>:18082/wp-infra
 
 ### 程序访问凭据（接入 wist-cred）
 
-中心可以接收 [`wist-cred`](https://github.com/dayu-sec/wist-cred) 签发的**程序凭据**：开启
-`[credentials]` 后，管理面的 `Authorization: Bearer <token>` 先按 cred 推来的摘要表验，
-`admin` 角色进管理面、`read` 只读；原来的 `center_admin_token` 退化为 **break-glass**
-（cred 不可用 / 轮换期兜底，命中即打 `warn`）。
+中心可以接收 [`wist-cred`](https://github.com/dayu-sec/wist-cred) 签发的**程序凭据**：`[credentials]`
+**默认开启**（`CREDENTIALS_ENABLED: 'true'`），管理面的 `Authorization: Bearer <token>` 先按 cred
+推来的摘要表验，`admin` 角色进管理面、`api` 角色走开放面（第三方调查 API）；原来的 `center_admin_token` 退化为
+**break-glass**（cred 不可用 / 轮换期兜底，命中即打 `warn`）。
 
 链路：cred 经 mTLS（客户端证书由 **CA-I** 签）把摘要推到中心的 `3103`；中心只存 `sha256`，
 不进 PostgreSQL。服务器证书由 cred 的 **CA-S** 按 CSR 签出 —— **不是**网关面那张
@@ -375,17 +375,20 @@ https://<wp-git>:18082/wp-infra
    curl -fsSLk '<cred 生成的一次性接入命令>' | bash -s -- \
      --dir ./identity/center/cred \
      --host 'center.internal' \
-     --roles 'admin,read,investigation:run'
+     --roles 'admin,api'
    ```
 
    `--host` 会写进证书 SAN，必须与 cred 推送时使用的名字一致（cred 连哪个名字，证书里就得有哪个）；
    **收数地址不在命令行里**：它在 cred 的「认证系统」里登记（`https://<cred 能访问到的中心地址>:3103/api/v1/internal/credentials`），
    端口与 `CREDENTIALS_HOST_PORT` 对齐。
 
-   > `--roles` 要带 `investigation:run`：不用的现场可以不带，但只要开开放面就必须有。
+   > `--roles` 要带 `api`：不用的现场可以不带，但只要开开放面就必须有。
+   > （旧名 `investigation:run` 中心仍收，只为一版兼容期保留。）
    > 注意 `cred.toml` 是**这条命令被生成的那一刻**按 cred 里**已登记**的角色渲染的 ——
    > 第一次带的 `--roles` 只更新 cred 侧注册表，本地文件还是旧角色；**再生成一张券重跑一次**才能落地。
-3. 打开开关（`values/<系统名>/sys_value.yml`）：`CREDENTIALS_ENABLED: 'true'`。
+3. 开关**默认已开**（`sys/setting/vars.yml` 的 `CREDENTIALS_ENABLED: 'true'`）。没接入 cred 的
+   现场要显式关掉（`values/<系统名>/sys_value.yml` 里设 `'false'`），否则 localize 会因为
+   `identity/center/cred/` 缺材料**直接失败**。
    跨主机部署时把 `CREDENTIALS_BIND_IP` 从 `127.0.0.1` 改成中心的内网网卡 IP。
 
    `CREDENTIALS_REQUIRE_SIGNATURE` 默认 `'true'`。**升级窗口**可以先设 `'false'`，等 cred 升到
@@ -397,7 +400,7 @@ https://<wp-git>:18082/wp-infra
    > 本版本之前接入过的现场：请重新生成一条接入命令再跑一次，把 `issuer-signing.pub` 补下来；
    > 旧记录没有签名，开启 `require_signature` 后会在加载时被丢弃，需要让 cred 重新推送
    > （或在 cred 页面「重推」）。
-5. 回到 cred 页面，为 `wist-center` 签发凭据：角色选 `admin`（管理面）或 `read`（只读），
+5. 回到 cred 页面，为 `wist-center` 签发凭据：管理面选 `admin`、开放面（第三方）选 `api`，
    把明文 token 交给调用方（只显示一次，服务端只存摘要）。
 
 排查：`curl --cert ... --key ... --cacert ca-s.crt https://<host>:3103/healthz` 应返回
@@ -417,7 +420,7 @@ https://<wp-git>:18082/wp-infra
 
 中心可以**多起一个 listener**，只挂 `/api/v1/open/**`，给平台外的系统下发调查。它和网关面 /
 管理面 / 凭据入口都是**独立端口**，**不校客户端证书**（外部系统没有网关证书），身份只认
-`wist-cred` 签发的 `wcr_…`（角色 `investigation:run`）。
+`wist-cred` 签发的 `wcr_…`（角色 `api`）。
 
 ```
 POST /api/v1/open/investigations      {"customer_id","host_ip","topic","external_ref"?} + Idempotency-Key
@@ -429,8 +432,8 @@ GET  /api/v1/open/openapi.json        公开，无需令牌
 
 **启用顺序不能反**（反了中心会拒启，`server.open_addr requires …`）：
 
-1. 先按上一节把 `CREDENTIALS_ENABLED` 打开、`wist-cred` 接入完成，且该 peer 的 roles **含
-   `investigation:run`**；
+1. 先按上一节完成 `wist-cred` 接入（`CREDENTIALS_ENABLED` 默认已开），且该 peer 的 roles **含
+   `api`**；
 2. 再在 `values/<系统名>/sys_value.yml` 里配开放面变量并 `gops sys localize && gops run start`。
 
 | 变量 | 默认 | 作用 |
@@ -536,26 +539,55 @@ STACKCHECK_OFFLINE=1 ./scripts/check-stack.sh   # 离线站点：跳过镜像可
 ```
 
 它只查「栈自己生成的东西」；组件键的语义（取值 / 依赖 / 结构体归属）仍由组件自己的严格解析与
-`diagnose` 负责。判据（15 项，全部只读）：
+`diagnose` 负责。判据（默认 27 项；`dns.face` 只在 `--only dns` 时跑）：
 
 | code | 判什么 | 失败时阻断 |
 |---|---|---|
 | `config.vars` | `.env` / `sys/merged_vars.yml` 能读出变量 | ✓ |
+| `values.source` | 找到现场值文件（`values/*/sys_value.yml`；`WIST_STACKCHECK_VALUES` 可覆盖） | ✗（WARN） |
+| `values.schema` | `sys/setting/schema.yml` 能解析（拼错字段直接拒——否则一条规则会静默失效） | ✓ |
+| `values.schema_refs` | 契约里提到的变量都真的在变量表里（改名/删除后忘了改契约） | ✓ |
+| `values.undeclared` | 模板 / compose 里的 `${VAR}` 都指向存在的变量（注释行不算） | ✓ |
+| `values.unknown` | 现场值里的键仓库都认识（拼错 / 旧名 / 已删变量 → 报出并给替代名） | ✓ |
+| `values.site_required` | 域名类必改项不再是仓库示例值（`center.example.com`） | ✓ |
+| `values.implies` | 跨变量关系（`schema.yml` 的 `relations`：开开放面 ⇒ 凭据开 + `cred.toml` 有 `api` 角色 + 材料齐；开凭据 ⇒ cert/key/client-ca（+验签公钥）；evidence ⇒ `FIELD_API_URL`） | ✓ |
+| `values.default_secret` | 没有用仓库示例口令（`demo`） | ✗（WARN） |
+| `exposure.public_surface` | 契约里 `public_surface.bind`（本栈 = `WEB_BIND_IP`）绑全部网卡 = 管理面 API 经反代对公网可达 | ✗（WARN） |
+| `stamp.matches` | 磁盘与部署指纹（`.run/deploy.json`）一致 —— localize 之后现场没被改过 | ✓ |
+| `stamp.applied` | 内容变过（`changed_at`）之后容器真的重启了 | ✗（WARN） |
 | `render.freshness.{center,git-proxy,web,center-pub}` | 渲染产物不早于值文件/模板（改了值没重渲） | ✓ |
 | `render.placeholder` | 渲染产物里没有 `example.com` / `warpinsight.example` 等占位值 | ✓ |
-| `domain.configured` | `WEB_WGC_DOMAIN` / `API_WGC_DOMAIN` 不是默认占位值 | ✓ |
+| `domain.configured` | 契约（`schema.yml` 的 `domains`）里的域名不是占位值（空值不在这里报：必填项由 `values.site_required` / `relations` 管） | ✓ |
 | `secret.file_mode` | `.wist`、`center.env`、含口令的渲染物没有 world 位 | ✓ |
 | `secret.private_key_mode` | `identity/` 下私钥不对其他用户可读 | ✓ |
 | `identity.center_files` | 站点身份（CA / 叶证书 / 私钥 / CA-G）齐全 | 部分（CA-G、CA 私钥不拦升级） |
-| `tls.san_covers_domain` | 叶证书在有效期内，SAN **精确**覆盖两个域名 | ✓ |
+| `tls.san_covers_domain` | 叶证书在有效期内，SAN **精确**覆盖契约里 `san: true` 的域名（Web / 网关面 / Git Proxy；开放面标了 `san: false`） | ✓ |
 | `layout.mounts` | compose 挂载 ↔ 变量展开 ↔ localize 实际落点三者一致，源存在 | ✓ |
 | `layout.public_url` | 主配置不重复定义 `public_url`；`.env` 的 `CENTER_PUBLIC_URL` 与当前域名/端口一致 | 部分（重复定义拦；`.env` 漂移不拦） |
 | `database.initdb` | `sys/db/initdb/01_schema.sql` 存在且非空 | ✓ |
 | `port.available` | 排除本栈自己的容器后，宿主端口能 bind | ✓ |
+| `port.unique` | 同一个宿主端口没有被两个面占用（绑定到**不同网卡**的同端口是合法的） | ✓ |
+| `dns.face` | 对外域名能解析（结果列出来供人对照）—— 只在 `--only dns` | ✗（WARN） |
 | `image.reachable` | 镜像本地有或远端 manifest 可达 | ✗ |
 
 > **生效值优先**：检查器读栈根 `.env`（`gops sys localize` 产物），只有它不存在时才回落
 > `sys/merged_vars.yml` 并在结果里标明来源 —— 拿默认值去判会把合法的现场覆盖误判成错误。
+> `values.*`、`port.unique`、`dns.face` 例外：**现场值文件优先**（改了还没 localize 也查得出来），
+> `.env` 只当兜底 —— 同一份体检里不能一半看新值、一半看旧值。
+>
+> **两处都跑**：`values.*` 在 `flow localize` 的 ⓪′（写盘之前）与 ⑦（末尾）各跑一次 —— 前者拦
+> 「键写错了还继续落盘」，后者兜住「渲染过程中引用了新变量」。
+>
+> **规则在 `sys/setting/schema.yml`**（不是代码里）：必改项 / 示例口令 / 旧名与已删变量 / 跨变量关系 /
+> 面与**域名清单**，都是数据。改规则只动这个文件；字段拼错会被 `deny_unknown_fields` 直接拒（否则一条规则会静默失效）。
+>
+> **域名清单只有一份**（`schema.yml` 的 `domains`，含 `derive` 派生与 `san` 标记）：`domain.configured`、
+> `tls.san_covers_domain`、`dns.face` 三条判据都读它。以前 `profile.rs` 里另有一份「两个域名」的常量，
+> 结果 `GIT_PROXY_DOMAIN` 虽然进了证书 SAN，判据却看不到它 —— 已合并。
+>
+> **`stamp.*` 只在 `--only stamp` 里跑**：闸门模式（`--gate`）会跳过它 —— localize 末尾刚重渲完、
+> ⑥ 才写指纹，那一刻指纹必然过期。`flow diagnose` 因此跑两轮（`--only stamp` + 全量），
+> 两轮都追加到同一个 `GOPS_DIAGNOSE_RESULT`。
 >
 > **不阻断 ≠ 不严重**：`image.reachable`、CA-G 缺失等是 FAIL（该修），但当前跑着的栈是好的，
 > 不该因此拦下升级。阻断类只放「会让本次部署直接坏掉」的项。
@@ -566,7 +598,11 @@ STACKCHECK_OFFLINE=1 ./scripts/check-stack.sh   # 离线站点：跳过镜像可
 **通用引擎在公共仓 [`wist-stack-tools`](https://github.com/dayu-sec/wist-stack-tools) 的
 `stackcheck-core`**：已发布为 crates.io 的 `wist-stackcheck-core`；本仓只保留
 `tools/stackcheck/src/profile.rs`（center 的路径/变量/挂载对）和 `checks.rs`（center 的
-TLS 策略）。依赖按 `wist-stackcheck-core = "0.1"`（registry）固定。
+TLS 策略）。
+
+`values.*`（变量契约）/ `stamp.*`（部署指纹）/ `port.unique` / `dns.face` 的逻辑也在 core；
+本栈只提供 `sys/setting/schema.yml`（变量名、面、域名、豁免）与 `scripts/deploy-stamp.sh`
+（要纳进指纹的文件表）—— 换一份数据就能给别的栈用。依赖按 `wist-stackcheck-core = "0.1"`（registry）固定。
 
 > 升版本（`gx adm v_patch` / `v_feat`）只会改 `version.txt` 与带 marker 的 `Cargo.toml`，**不动 `Cargo.lock`**：
 > 记得补一次 `cargo update -p wist-center-stackcheck --manifest-path tools/stackcheck/Cargo.toml`，
@@ -581,10 +617,26 @@ TLS 策略）。依赖按 `wist-stackcheck-core = "0.1"`（registry）固定。
 - 起停与排查：
 
 ```bash
-gops run start
+gx run start          # 推荐：先校验部署指纹，再 gops run start
 gops run status
 gops run stop
 ```
+
+#### 部署指纹（`scripts/deploy-stamp.sh`）
+
+`localize` 末尾把「这一版产出了什么」固化成**逐文件 sha256**，写 `.run/deploy.json` +
+`.env` 的 `WIST_DEPLOY_STAMP`；`scripts/deploy-stamp.sh check`（`gx run start` 的第一步）拿它对盘。
+
+```bash
+scripts/deploy-stamp.sh show    # 看记录与当前指纹
+scripts/deploy-stamp.sh check   # 手动校验（不一致 → 退出 2，并列出哪几个文件变了）
+```
+
+拦住的是这一类：**localize 之后手改 `.env` / 渲染产物 / `cred.toml` 再 start**。
+它们不会违反任何「文件之间是否自洽」的检查（配置本身是合法的），但跑的已经不是检查过的那一版。
+
+> `gops run start` 没有钩子，直接用它**绕得过**指纹校验 —— 所以运维入口统一走 `gx run start`。
+> 这是栈侧能做到的最硬一刀；再往下就只有「容器自己校验」了。
 
 > 别用裸 `docker compose up` 起栈：它绕过 `gops run start` 的 preflight（权限未对齐会直接拦住）
 > 和 `gops prj restore/upgrade` 的自动 `--apply`。

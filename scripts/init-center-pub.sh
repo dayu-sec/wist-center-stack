@@ -26,8 +26,9 @@
 #   443 那个口是 web 前端（终止 TLS、不透传客户端证书）。端口为 443 时省略。
 #
 # 开放面同样按域名生成（不需要现场手写 URL）：
-#   CENTER_OPEN_ADDR      容器内监听地址；空 = 不开面（此时对外地址也一并清空）
-#   CENTER_OPEN_DOMAIN    开放面域名；留空 = 沿用网关面域名（与上面同一套派生规则）
+#   CENTER_OPEN_ADDR      容器内监听地址；空 = 不开面（listen 不启，但**可以**先声明对外地址）
+#   CENTER_OPEN_DOMAIN    开放面域名；**填了就生成对外地址**（不开面也有 —— 发文档/控制台示例要用）；
+#                         留空 = 没声明；只有开了面才沿用网关面域名
 #   CENTER_OPEN_HOST_PORT 宿主端口（默认 3104）→ `CENTER_OPEN_PUBLIC_URL = https://<域>:<端口>`
 #   CENTER_OPEN_PUBLIC_URL  显式覆盖；非空时以它为准（NAT / 负载均衡）
 #
@@ -41,20 +42,24 @@ ENV_FILE="${DIR}/.env"
 # 留空 = 派生 `api.<WEB_WGC_DOMAIN>`（与 init-center.sh 的 SAN 派生规则一致）。
 PUBLIC_API_URL_DOMAIN="${API_WGC_DOMAIN:-api.${WEB_WGC_DOMAIN:-}}"
 
-# 开放面：域名留空 = 沿用网关面域名（同一台机器、同一张服务器证书）。
+# 开放面：域名留空且没开面 = 不生成对外地址；
+# 显式给了 `CENTER_OPEN_DOMAIN` = 生成地址（开不开面都生成，见下面的派生逻辑）。
 OPEN_DOMAIN="${CENTER_OPEN_DOMAIN:-${PUBLIC_API_URL_DOMAIN}}"
 
 command -v python3 >/dev/null 2>&1 || { echo "缺少 python3，无法生成现场态值" >&2; exit 1; }
 mkdir -p "${DIR}"
 
 # 值：`CENTER_PUBLIC_URL` 按缺补齐（键不存在或值为空才写，非空一律保留）；
-#     `CENTER_OPEN_PUBLIC_URL` 是**纯派生值**，每次按变量重算覆盖（关面时写成空，不能留旧的）。
+#     `CENTER_OPEN_PUBLIC_URL` 是**纯派生值**，每次按变量重算覆盖：
+#     声明了 `CENTER_OPEN_DOMAIN` / `CENTER_OPEN_PUBLIC_URL` 就写入（开不开面都写），否则清空。
 python3 - "${ENV_FILE}" "${PUBLIC_API_URL_DOMAIN}" "${CENTER_API_HOST_PORT:-3100}" \
   "${CENTER_OPEN_ADDR:-}" "${OPEN_DOMAIN}" "${CENTER_OPEN_HOST_PORT:-3104}" \
-  "${CENTER_OPEN_PUBLIC_URL:-}" <<'PY'
+  "${CENTER_OPEN_PUBLIC_URL:-}" "${CENTER_OPEN_DOMAIN:-}" <<'PY'
 import os, sys, tempfile
 
-target, domain, port, open_addr, open_domain, open_port, open_url_override = sys.argv[1:8]
+target, domain, port, open_addr, open_domain, open_port, open_url_override, open_domain_explicit = (
+    sys.argv[1:9]
+)
 
 
 def http_url(host, host_port):
@@ -66,17 +71,22 @@ def http_url(host, host_port):
 
 
 url = http_url(domain, port)
-# 开放面：显式覆盖优先；否则域名+端口生成。没开面（CENTER_OPEN_ADDR 为空）就不给地址 ——
-# 中心对「有 open_public_url 但没 open_addr」是拒启的，这两项必须同生同死。
-open_url = ""
-if open_addr:
-    open_url = open_url_override or http_url(open_domain, open_port)
+# 开放面：显式覆盖优先；**显式声明了域名**就生成（与开不开面无关）；
+# 都没给时沿用旧行为 —— 开面才用网关面域名派生。
+# 为什么解耦：地址是给「页面示例 / 给第三方的文档」看的，面什么时候开是另一件事；
+# 原先两者同生同死，导致面还没开时控制台只能显示占位符。
+if open_url_override:
+    open_url = open_url_override
+elif open_domain_explicit:
+    open_url = http_url(open_domain, open_port)
+else:
+    open_url = http_url(open_domain, open_port) if open_addr else ""
 
 HEADER = "\n".join(
     [
         "# wist-center 现场态**值** —— 与同目录 wist-center-pub.toml 里的 ${VAR} 一一对应。",
         "# 由 scripts/init-center-pub.sh 生成：CENTER_PUBLIC_URL 按缺写入（非空一律保留），",
-        "# CENTER_OPEN_PUBLIC_URL 每次按 CENTER_OPEN_* 变量重算（关面即清空）。",
+        "# CENTER_OPEN_PUBLIC_URL 每次按 CENTER_OPEN_* 变量重算（未声明域名则清空）。",
     ]
 )
 FILL = [("CENTER_PUBLIC_URL", url)]

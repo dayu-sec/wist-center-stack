@@ -3,6 +3,109 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.14.6-alpha] - 2026-12-10
+
+**跟版核心引擎 `wist-stackcheck-core` 0.3.0：栈结构（路径 / 挂载 / 身份 / TLS 面）也是数据。**
+
+### 变更（跟版 `wist-stackcheck-core` 0.3.0）
+
+- **`tools/stackcheck/src/profile.rs` 已删**：渲染对 / 占位值文件 / 密钥文件 / 身份文件 /
+  挂载对 / `public_url` / 建表脚本 / 项目名回落，全部搬进 `sys/setting/schema.yml`。
+  栈检查器现在只剩 `lib.rs`（编排）+ `tests.rs`（行为测试），**没有任何路径常量**。
+- `tls.san_covers_domain` 改用共享实现：证书路径是 `schema.yml` 的 `tls.cert`，
+  要覆盖哪些域名看 `domains` 里的 `san: true`（本栈 = Web / 网关面 / Git Proxy）。
+- 判据数量 26 → 27：`image.reachable` 重新纳入默认组（README/USAGE 早就写着它）。
+
+---
+
+### 0.14.6 的另一半：跟版 0.2.1
+
+### 变更
+
+- **`CREDENTIALS_ENABLED` 默认改为 `'true'`**（`sys/setting/vars.yml`）：中心默认就是 `wist-cred`
+  的验证方，管理面 `Authorization: Bearer` 优先按 cred 推来的摘要验，`center_admin_token`
+  只作 break-glass 兜底。
+- ⚠ **行为变化（fail-closed）**：默认开启后 `identity/center/cred/` 的 `server.crt` / `server.key` /
+  `client-ca.pem` / `issuer-signing.pub` 成为 `gops sys localize` 的**硬前置** —— 没跑过 cred 接入
+  命令的现场会在这里直接失败，不再静默降级成「只认 break-glass」。
+- 升级到本版本的现场：已接入 cred 的（`values/<系统名>/sys_value.yml` 显式 `'true'`）行为不变；
+  **还没接入又不想接的，必须显式设 `'false'`**，否则 localize 失败。
+- `CREDENTIALS_BIND_IP` 默认仍是 `127.0.0.1`：cred 跨机推送 / 走域名连中心时，仍要按现场改成
+  内网可达地址。
+- 角色词汇表定为 **`admin`（管理面）+ `api`（开放面）**：接入时 `--roles 'admin,api'`，`read`
+  不再默认；开放面角色旧名 `investigation:run` 中心仍收（兼容期），新部署一律用 `api`。
+- 开放面**对外地址可先行声明**：`CENTER_OPEN_DOMAIN` 只要填了就生成
+  `CENTER_OPEN_PUBLIC_URL = https://<域>:<CENTER_OPEN_HOST_PORT>`，**不必先开面**
+  （控制台「接口可用性」页会自动把它填进 curl 示例）；`CENTER_OPEN_ADDR` 仍决定 listener 起不起。
+  需要中心 ≥ 0.41.0（旧版对「有对外地址但没 `open_addr`」是拒启的）。
+
+### 新增（现场变量判据，栈检查器 23 → 24 项）
+
+- **判据表离开代码，进 `sys/setting/schema.yml`**（随栈入库、**只有关系没有现场值**）：
+  `site_required`（必改项 + 示例值）、`default_secret`、`retired`（旧名 / 已删变量）、
+  `relations`（固定谓词：`var_present` / `one_of_present` / `var_equals` / `files` / `cred_role_any`）、
+  `faces`（宿主端口冲突要看的绑定/端口变量）、`domains`、`cred_toml`、`not_stack_vars`、
+  `public_surface`（对外反代面的绑定变量）。
+  改规则不用动 Rust；字段拼错被 `deny_unknown_fields` 直接拒（`values.schema` 阻断）——
+  否则一条规则会静默失效，而「静默失效」正是这组判据要消火的东西。
+- **逻辑上提共享引擎**：`values.*` / `stamp.*` / `port.unique` / `dns.face` 已进
+  `wist-stackcheck-core`（0.2.0），本仓只剩 `profile.rs` + `checks.rs`；换一份 schema 就能给
+  别的栈用（gateway-stack 已接入）。
+- **域名清单只留一份**（`schema.yml` 的 `domains`，支持 `derive` 派生与 `san` 标记）：
+  `domain.configured` / `tls.san_covers_domain` / `dns.face` 三条判据读同一份数据，
+  `profile.rs` 里那份「两个域名」的 Rust 常量已删。
+  ⚠ 顺手补上一个真漏洞：`init-center.sh` 一直把 `GIT_PROXY_DOMAIN` 写进叶证书 SAN，但旧判据只看
+  Web/网关面两个域名 —— 叶证书缺 `wp-git.*` 也报绿；现在会拦。开放面标 `san: false`（对外地址
+  允许走 NAT / 外部域名），只查解析不查 SAN。
+
+- `wist-stackcheck` 新增 `values.*` 组（6 条，见 README 表格）：
+  - `values.unknown`：现场值里的键仓库不认识（拼错 / 旧名 / 已删变量）→ **阻断**，
+    并直接给出替代名（如 `PG_PORT → PG_HOST_PORT`、`WEB_WGS_DOMAIN` 已删除）——
+    gops 对不认识的键是**静默忽略**的，这类问题以前只能靠人猜。
+  - `values.site_required`：域名等必改项仍是仓库示例值 → 阻断。
+  - `values.implies`：跨变量关系（开开放面 ⇒ 凭据开 + `cred.toml` 含 `api` 角色 + 材料齐；
+    开凭据 ⇒ cert/key/client-ca/验签公钥；evidence ⇒ `FIELD_API_URL`）→ 阻断。
+  - `values.default_secret`（WARN）、`exposure.public_surface`（WARN）、`values.source`（事实）。
+- 挂在 `flow localize` 的 **⓪′（写盘前）** 与 ⑦（末尾）两处：前者让「键写错了」不再等到
+  配置落盘、甚至容器起来之后才发现。
+- 现场值文件发现顺序：`values/*/sys_value.yml`（栈内与 ops 项目布局），`WIST_STACKCHECK_VALUES`
+  可覆盖（**覆盖不是追加**，便于 CI 验反例）。
+
+### 新增（部署指纹 + 启动前置）
+
+- `scripts/deploy-stamp.sh`：`localize` 末尾把「这一版产出了什么」固化成**逐文件 sha256**
+  （`sys/merged_vars.yml` / `.env` / 渲染产物 / 现场态声明与值 / `cred.toml` + `server.crt`），
+  写 `.run/deploy.json` 与 `.env` 的 `WIST_DEPLOY_STAMP`（算 hash 时排除自己那一行）。
+  同时提供 `check` 入口：拿指纹对盘 → localize 之后手改 `.env` / 渲染产物 / `cred.toml` 再启动会被**拒**，
+  并列出**哪几个文件变了**。
+- `flow start`（`gx run start`）：`deploy-stamp.sh check` → `gops run start`，作为运维统一入口。
+  `gops run start` 没有钩子，直接用它仍绕得过 —— 这是栈侧能拿到的最硬一刀。
+- **体检里能看到绕过**（栈检查器 21 → 23 项）：`stamp.matches`（磁盘 vs 指纹，阻断）、
+  `stamp.applied`（内容真的变过之后容器有没有重启，WARN，只看 `changed_at` ——
+  无聊的重渲不会误报）。`flow diagnose` 跑两轮（`--only stamp` + 全量）——
+  闸门模式会跳过 `stamp.*`（localize 末尾刚重渲，指纹必然过期）。
+
+### 新增（live 检查）
+
+- `port.unique`（阻断）：同一个宿主端口被两个面占用 —— compose 不会报错，只会有一个面
+  起不来；绑定到**不同网卡**的同端口是合法的，按 `(bind, port)` 判。
+- `dns.face`（WARN，**只在 `--only dns`**）：对外域名能不能解析，并把解析结果列出来供人对照。
+  刻意不判「解析到的是不是本机」—— NAT / 负载均衡 / 多网卡下栈内部判不了，误报会让人学会忽略它。
+  放在单独一轮是因为要网络、且解析超时不可控，不能拖慢 localize。
+
+### 新增（机制自检，栈检查器 24 → 26 项）
+
+- `values.schema_refs`（阻断）：`schema.yml` 里提到的变量必须真的在变量表里 ——
+  改了名/删了变量却忘了改契约，规则就会变成一个永远不会触发的摆设。
+- `values.undeclared`（阻断）：`sys/docker-compose.yml` 与 `sys/configs/**/*.tpl` 里
+  `${VAR}` 引用的变量必预在变量表里（注释行不算，`SEC_*` 与 `NOT_STACK_VARS` 显式豁免）——
+  变量改名后忘改模板时，gops 不报错，现场看到的是「配项为空」。
+
+### 依赖
+
+- `wist-stackcheck-core` → **0.2.1**（crates.io registry）。本地联调用的 `[patch.crates-io]`
+  本地路径已删 —— 否则发布包里的 `Cargo.toml` 会指向一个不存在的相对路径。
+
 ## [0.14.5-alpha] - 2026-12-06
 
 ### 变更

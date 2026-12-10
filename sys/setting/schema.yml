@@ -1,0 +1,222 @@
+# 变量契约（**只写关系，不写现场值**）。
+#
+# 消费者：`tools/stackcheck` 的 `values.*` 判据（`flow localize` ⓪′/⑦ 与 `gops run diagnose`）。
+# 本文件随栈入库：改规则不需要改 Rust，也不会因为「代码里还有一份」而分叉。
+#
+# 三条纪律：
+#   1. **不写任何现场值**（地址 / 口令 / 主机名）—— 这里只描述「什么样的组合是合法的」，
+#      所以它可以进仓、可以 review、可以在 CI 里离线检查。
+#   2. 现场值文件里出现**本仓变量表没有的键**一律报错（`values.unknown`）：
+#      gops 对不认识的键是**静默忽略**的，「配了但没生效」是排查成本最高的一类问题。
+#   3. 清单要短。`site_required` 越长，越容易被整体 `--force` 掉，等于没有。
+
+version: 1
+
+# ── 栈结构（路径类声明：以前是 `profile.rs` 里的 Rust 常量，现在是数据）────────
+# 全部相对栈根；拼错字段名会被 `deny_unknown_fields` 直接拒。
+project_fallback: wist-center-stack
+
+# 渲染产物 ↔ 值文件（或模板）：产物比来源旧 = 改了值没重渲。
+render_pairs:
+  - { code: render.freshness.center, rendered: configs/center/wist-center.toml, source: configs/center/wist-center.value.json }
+  - { code: render.freshness.git-proxy, rendered: configs/git-proxy/nginx.conf, source: configs/git-proxy/git-proxy.value.json }
+  - { code: render.freshness.web, rendered: configs/web/nginx.conf, source: configs/web/nginx.value.json }
+  # 现场态**声明**由模板渲染；值在旁边的 `.env`（永不重渲），所以比模板而不是比值。
+  - { code: render.freshness.center-pub, rendered: identity/center/wist-center-pub.toml, source: sys/configs/center/wist-center-pub.toml.tpl }
+
+# 渲染产物里不该留占位值的文件。
+placeholder_files:
+  - configs/center/wist-center.toml
+  - configs/center/wist-center.value.json
+  - configs/center/center.env
+  - configs/git-proxy/nginx.conf
+  - configs/git-proxy/git-proxy.value.json
+  - configs/web/nginx.conf
+  # 现场态**声明**故意保留 `${CENTER_PUBLIC_URL:-https://center.warpinsight.example}`
+  # 作为最终回落值：不能按「占位值」扫它（真值在旁边 `.env`，由 layout.public_url 判）。
+  - identity/center/.env
+
+# 含凭据、不该对其他用户开放的文件（`missing` 缺省 skip；`blocking` 缺省 true）。
+secret_files:
+  - { path: .wist/sec-value.yml, label: 栈根密钥（admin token / hmac / DB 口令 / Git token）, missing: fail }
+  - { path: configs/center/center.env, label: PG app 凭据（db-schema 的 env_file）, missing: fail }
+  - { path: configs/center/wist-center.value.json, label: 中心渲染值（含 DB 口令）, missing: fail }
+  - { path: configs/git-proxy/git-proxy.value.json, label: Git Proxy 渲染值（含 CNB 读凭据）, missing: fail }
+  - { path: configs/git-proxy/nginx.conf, label: Git Proxy 配置（含 CNB 读凭据）, missing: fail }
+
+# 按**内容**识别私钥的根目录（不靠文件名猜）。
+private_key_roots: [identity]
+
+# 站点身份材料（`blocking` 缺省 true）。
+identity_files:
+  - { path: identity/center/control-center.pem, label: 控制中心 CA 信任根 }
+  - { path: identity/center/control-center-server.crt, label: 中心服务器叶证书 }
+  - { path: identity/center/control-center-server.key, label: 中心服务器私钥 }
+  - { path: identity/center/control-center-server.san, label: 叶证书 SAN 记录（幂等重签用）, blocking: false }
+  - { path: identity/center/control-center-ca.key, label: CA 私钥（续签 / 新叶证书）, blocking: false }
+  - { path: identity/center/gateway-client-ca.pem, label: 网关客户端 CA（CA-G）证书, blocking: false }
+  - { path: identity/center/gateway-client-ca.key.pem, label: 网关客户端 CA（CA-G）私钥, blocking: false }
+
+# compose bind 挂载 ↔ 变量 ↔ localize 实际落点（`kind`: file | dir | socket）。
+mounts:
+  - { source: "${CENTER_CONFIG_DIR}/wist-center.toml", target: /wist-center/wist-center.toml, expected_host: configs/center/wist-center.toml, kind: file }
+  - { source: "${CENTER_CONFIG_DIR}/state", target: /wist-center/state, expected_host: configs/center/state, kind: dir }
+  - { source: "${CENTER_CONFIG_DIR}/logs", target: /wist-center/logs, expected_host: configs/center/logs, kind: dir }
+  - { source: "${CENTER_ARTIFACT_DIR}", target: /wist-center/artifacts, expected_host: artifacts, kind: dir }
+  - { source: "${GIT_PROXY_CONFIG_DIR}/nginx.conf", target: /etc/nginx/nginx.conf, expected_host: configs/git-proxy/nginx.conf, kind: file }
+  - { source: "${WEB_NGINX_CONF}", target: /etc/nginx/conf.d/default.conf, expected_host: configs/web/nginx.conf, kind: file }
+  - { source: "${PG_INITDB_DIR}", target: /docker-entrypoint-initdb.d, expected_host: sys/db/initdb, kind: dir }
+  - { source: ./identity/center, target: /wist-center/ca, expected_host: identity/center, kind: dir }
+  - { source: ./identity/center/control-center-server.crt, target: /certs/server.crt, expected_host: identity/center/control-center-server.crt, kind: file }
+  - { source: ./identity/center/control-center-server.key, target: /certs/server.key, expected_host: identity/center/control-center-server.key, kind: file }
+  - { source: ./.wist, target: /secrets, expected_host: .wist, kind: dir }
+
+# PG 建表脚本（`db-schema` 每次 start 都读它）。
+database: { initdb: sys/db/initdb/01_schema.sql }
+
+# 现场态 public_url：声明只写 `${VAR}`，真值在旁边的 `.env`。
+public_url:
+  main_config: configs/center/wist-center.toml
+  declaration: identity/center/wist-center-pub.toml
+  env: identity/center/.env
+  env_var: CENTER_PUBLIC_URL
+  port_var: CENTER_API_HOST_PORT
+  default_port: '3100'
+  host_var: API_WGC_DOMAIN
+
+# TLS 叶证书（固定路径；SAN 要覆盖上面 `san: true` 的域名）。
+tls:
+  cert: identity/center/control-center-server.crt
+  hint: 跑一次 `gops sys localize`（ensure-center-server-cert.sh 发现 SAN 缺域名会重签）
+
+# ── 面：宿主端口冲突判据按它跑 ──────────────────────────────────────────────
+# `bind` / `port` 必须是变量表里的键（`values.schema_refs` 会查）。
+faces:
+  - { label: 网关面, bind: CENTER_API_BIND_IP, port: CENTER_API_HOST_PORT }
+  - { label: 管理面, bind: CENTER_ADMIN_BIND_IP, port: CENTER_ADMIN_HOST_PORT }
+  - { label: 开放面, bind: CENTER_OPEN_BIND_IP, port: CENTER_OPEN_HOST_PORT }
+  - { label: 凭据面, bind: CREDENTIALS_BIND_IP, port: CREDENTIALS_HOST_PORT }
+  - { label: Web, bind: WEB_BIND_IP, port: WEB_HOST_PORT }
+  - { label: Git Proxy, bind: GIT_PROXY_BIND_IP, port: GIT_PROXY_HOST_PORT }
+  - { label: wparse-proxy, bind: WPARSE_PROXY_BIND_IP, port: WPARSE_PROXY_HOST_PORT }
+  - { label: PostgreSQL, bind: PG_BIND_IP, port: PG_HOST_PORT }
+  - { label: VictoriaMetrics, bind: VM_BIND_IP, port: VM_HOST_PORT }
+
+# ── 对外域名 ──────────────────────────────────────────────────────────
+# 这一份清单同时供三条判据用（**只写一处**，别在 Rust 常量里再拄一份）：
+#   · `dns.face`（`--only dns`）：解析不到 = 对端一定连不上；
+#   · `tls.san_covers_domain`：`san: true`（默认）的域名必须进叶证书 SAN；
+#   · `domain.configured`：已经填了就不能停在上游示例值。
+#
+# 字段：`var`（必填）、`label`（输出里的人读名，缺省 = 变量名）、
+#      `derive`（变量为空时的派生规则，与 `init-center.sh` 同口径）、
+#      `san`（默认 true；对外开放地址可以走 NAT / 负载均衡的写 false）。
+domains:
+  - { label: Web, var: WEB_WGC_DOMAIN }
+  - { label: 网关面, var: API_WGC_DOMAIN, derive: { from: WEB_WGC_DOMAIN, pattern: "api.{}" } }
+  - { label: Git Proxy, var: GIT_PROXY_DOMAIN }
+  # 开放面对外地址允许是 NAT / 外部域名（不必在中心叶证书上）：只查解析，不查 SAN。
+  - { label: 开放面, var: CENTER_OPEN_DOMAIN, san: false }
+
+# ── 对外反代面 ──────────────────────────────────────────────────────────
+# 这个面绑到全部网卡时，管理面 API 会经反代对公网可达（`exposure.public_surface`）。
+# 以前这个变量名硬编码在共享引擎里 —— 换一个栈就默默不成立了。
+public_surface: { bind: WEB_BIND_IP, label: Web }
+
+# ── cred 接入材料：`cred_role_any` 谓词读它 ─────────────────────────────────
+cred_toml: identity/center/cred/cred.toml
+
+# ── 模板里可以引用、但不在变量表里的键（现场态 / 密钥类）───────────────────
+# 只放确属「不是 gops 管的变量」；新增一个就加一个，不要放宽整条判据。
+not_stack_vars: [CENTER_PUBLIC_URL]
+
+# ── 现场必须改掉 ────────────────────────────────────────────────────────────
+# 生效值仍是这些示例值（或为空）→ FAIL：部署根本没做完。
+site_required:
+  WEB_WGC_DOMAIN: [center.example.com, wgc.example.com]
+  API_WGC_DOMAIN: [api.example.com, center.example.com]
+  GIT_PROXY_DOMAIN: [wp-git.example.com]
+
+# ── 仓库自带示例口令 ────────────────────────────────────────────────────────
+# 能用，但上线前该换 → WARN（不阻断：本机 dev / 联调现场是合法用法）。
+default_secret:
+  PG_SUPERUSER_PASSWORD: [demo, changeme, password]
+
+# ── 旧名 / 已删变量 ─────────────────────────────────────────────────────────
+# `renamed_to` 缺省 = 已被整体删除（写了完全没有效果）。
+retired:
+  WIST_SPC: { since: "0.4.0", renamed_to: CENTER_REGISTRY }
+  NGINX_SPC: { since: "0.4.0", renamed_to: GIT_PROXY_REGISTRY }
+  WARP_SPC: { since: "0.4.0", renamed_to: WARPPARSE_REGISTRY }
+  CENTER_TAG: { since: "0.4.0", renamed_to: CENTER_IMAGE_TAG }
+  WEB_TAG: { since: "0.4.0", renamed_to: CENTER_WEB_IMAGE_TAG }
+  VM_TAG: { since: "0.4.0", renamed_to: VM_IMAGE_TAG }
+  STATION_TAG: { since: "0.4.0", renamed_to: STATION_IMAGE_TAG }
+  WARPPARSE_TAG: { since: "0.4.0", renamed_to: WARPPARSE_IMAGE_TAG }
+  NGINX_TAG: { since: "0.4.0", renamed_to: GIT_PROXY_IMAGE_TAG }
+  PG_TAG: { since: "0.4.0", renamed_to: PG_IMAGE_TAG }
+  CENTER_PORT: { since: "0.4.0", renamed_to: CENTER_API_HOST_PORT }
+  CENTER_ADMIN_PORT: { since: "0.4.0", renamed_to: CENTER_ADMIN_HOST_PORT }
+  WEB_PORT: { since: "0.4.0", renamed_to: WEB_HOST_PORT }
+  PG_PORT: { since: "0.4.0", renamed_to: PG_HOST_PORT }
+  VM_PORT: { since: "0.4.0", renamed_to: VM_HOST_PORT }
+  STATION_PORT: { since: "0.4.0", renamed_to: STATION_HOST_PORT }
+  GIT_PROXY_PORT: { since: "0.4.0", renamed_to: GIT_PROXY_HOST_PORT }
+  WPARSE_PROXY_PORT: { since: "0.4.0", renamed_to: WPARSE_PROXY_HOST_PORT }
+  RETENTION_PERIOD: { since: "0.4.0", renamed_to: VM_RETENTION_MONTHS }
+  PG_USER: { since: "0.4.0", renamed_to: PG_SUPERUSER }
+  PG_PASSWORD: { since: "0.4.0", renamed_to: PG_SUPERUSER_PASSWORD }
+  STATION_MODELS_REPO_URL: { since: "0.4.0", renamed_to: WP_RULES_REPO_URL }
+  STATION_INFRA_REPO_URL: { since: "0.4.0", renamed_to: WP_INFRA_REPO_URL }
+  CENTER_DOMAIN: { since: "0.4.0", renamed_to: WEB_WGC_DOMAIN }
+  PUBLIC_API_DOMAIN: { since: "0.4.0", renamed_to: API_WGC_DOMAIN }
+  STATION_DOMAIN: { since: "0.4.0", renamed_to: WEB_WGS_DOMAIN }
+  # 站点（wparse station）相关那一批整体删除（见 CHANGELOG 0.13）。
+  WEB_WGS_DOMAIN: { since: "0.13.0" }
+  STATION_MODELS_DIR: { since: "0.13.0" }
+  STATION_INFRA_DIR: { since: "0.13.0" }
+  STATION_WEB_HTPASSWD: { since: "0.13.0" }
+  STATION_IMAGE_TAG: { since: "0.13.0" }
+
+# ── 跨变量关系 ──────────────────────────────────────────────────────────────
+# 固定谓词，不做表达式求值（多了就变成第二门配置语言）。
+#
+#   when / unless   触发条件：`var` 非空；给了 `equals` 就要求等于该值。
+#   require         一个 map，列出的谓词**全部**要成立（不写的不管）：
+#                     var_present     每个都非空
+#                     one_of_present  至少一个非空
+#                     var_equals      每个都等于给定值
+#                     files           每个相对栈根的路径都存在
+#                     cred_role_any   `identity/center/cred/cred.toml` 的 roles 至少含其一
+#
+# 判据全部按**生效值**（现场值文件优先，其次 `.env`/默认值）判定。
+relations:
+  - id: open-face-needs-cred
+    message: 开放面只认 cred 凭据：验证器没开 / 角色不在表里，服务起得来但永远 403
+    when: { var: CENTER_OPEN_ADDR }
+    require:
+      var_equals: { CREDENTIALS_ENABLED: "true" }
+      one_of_present: [CENTER_OPEN_DOMAIN, CENTER_OPEN_PUBLIC_URL]
+      cred_role_any: [api, investigation:run]
+
+  - id: credentials-need-materials
+    message: 开了凭据 listener 就必须有 cred 的接入材料（否则中心拒启）
+    when: { var: CREDENTIALS_ENABLED, equals: "true" }
+    require:
+      files:
+        - identity/center/cred/server.crt
+        - identity/center/cred/server.key
+        - identity/center/cred/client-ca.pem
+
+  - id: credentials-need-signing-key
+    message: 开了验签就必须有签发方公钥（否则每条记录都验不过、旧记录加载时被丢弃）
+    when: { var: CREDENTIALS_ENABLED, equals: "true" }
+    unless: { var: CREDENTIALS_REQUIRE_SIGNATURE, equals: "false" }
+    require:
+      files: [identity/center/cred/issuer-signing.pub]
+
+  - id: evidence-needs-api-url
+    message: 证据读口要访问计算区 BFF，没有地址就无法调用
+    when: { var: EVIDENCE_ENABLED, equals: "true" }
+    require:
+      var_present: [FIELD_API_URL]

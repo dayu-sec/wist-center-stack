@@ -59,7 +59,9 @@ GATEWAY_PRJ_TPL_REPO="${GATEWAY_PRJ_TPL_REPO:-https://wgc-git.beta.jingang.cloud
 WP_RULES_REPO_URL="${WP_RULES_REPO_URL:-}"
 WP_INFRA_REPO_URL="${WP_INFRA_REPO_URL:-}"
 # 程序访问凭据（wist-cred 验证方）：来自 vars 的 CREDENTIALS_ENABLED（'true' / 'false'）。
-CREDENTIALS_ENABLED="${CREDENTIALS_ENABLED:-false}"
+# 兜底默认与 `sys/setting/vars.yml` 保持一致（默认开）——两边不一致会出现「配置渲染成
+# enabled=false、变量却是 true」这种静默错位。
+CREDENTIALS_ENABLED="${CREDENTIALS_ENABLED:-true}"
 CREDENTIALS_REQUIRE_SIGNATURE="${CREDENTIALS_REQUIRE_SIGNATURE:-true}"
 # 调查报告读口（证据库经计算区 BFF）：来自 vars 的 EVIDENCE_ENABLED（'true' / 'false'）。
 # 关着 = 渲染时整段 `[evidence]` 省略（中心只显示任务状态，不报未解析变量）。
@@ -134,9 +136,12 @@ if [[ "${CREDENTIALS_ENABLED}" == "true" ]]; then
 请先在 wist-cred 页面为认证系统「wist-center」生成一条接入命令，在中心主机上执行（--dir 指向本目录）：
   curl -fsSLk '<接入命令>' | bash -s -- \\
     --dir '${IDENTITY_DIR}/cred' \\
-    --host 'center.internal' \\
-    --advertise 'https://<cred 能访问到的中心地址>:3103/api/v1/internal/credentials' \\
-    --roles 'admin,read'
+    --host '<cred 推送时使用的名字>' \\
+    --roles 'admin,api'
+
+--host 会写进证书 SAN，必须与 cred 推送时使用的名字一致；
+收数地址不在命令行里，在 cred 的「认证系统」里登记：
+  https://<cred 能访问到的中心地址>:3103/api/v1/internal/credentials（端口与 CREDENTIALS_HOST_PORT 对齐）
 
 完成后重新 gops sys localize。
 EOF

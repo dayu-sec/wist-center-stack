@@ -70,7 +70,7 @@ system:
 - name: WPARSE_PROXY_HOST_PORT
   value: 18083
 - name: CREDENTIALS_ENABLED
-  value: 'false'
+  value: 'true'
 - name: CREDENTIALS_REQUIRE_SIGNATURE
   value: 'true'
 - name: CREDENTIALS_BIND_IP

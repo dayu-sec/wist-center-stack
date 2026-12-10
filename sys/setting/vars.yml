@@ -175,16 +175,21 @@ system:
     value: 18083
 
   # 程序访问凭据（wist-cred 验证方）：中心在这上面收摘要 / 让 cred 探心跳。
-  #   CREDENTIALS_ENABLED    总开关。false = 不起 listener（管理面只认 break-glass 口令）。
+  #   CREDENTIALS_ENABLED    总开关。**默认开**：中心作为 cred 的验证方是标准形态，
+  #                          管理面 `Authorization: Bearer` 先按 cred 摘要表验，
+  #                          `center_admin_token` 只作 break-glass 兜底（命中打 warn）。
+  #                          设 false = 不起 listener，管理面只认 break-glass 口令。
+  #                          ⚠ 开着时 `identity/center/cred/` 四件材料必须齐 —— 没跑过接入命令
+  #                          就 localize 会直接失败（fail-closed，故意不做静默降级）。
   #   CREDENTIALS_BIND_IP    宿主绑定地址。**默认只绑回环**（内网面）；
-  #                          跨主机部署时改成中心的内网网卡 IP。
+  #                          cred 从别的机器推过来 / 走域名时改成内网可达地址。
   #   CREDENTIALS_HOST_PORT  宿主端口；容器内固定 3103。
   #
   # 材料目录：`identity/center/cred/`（cred 的一次性接入命令落在这里）：
-  #   server.crt / server.key / client-ca.pem
+  #   server.crt / server.key / client-ca.pem / issuer-signing.pub
   # 中心容器把整个 identity/center 只读挂到 /wist-center/ca，所以配置里用 /wist-center/ca/cred/*。
   - name: CREDENTIALS_ENABLED
-    value: 'false'
+    value: 'true'
   # 授权记录必须带签发方签名（**默认开**）。升级窗口可先设 'false'：
   # 顺序是「验证方（先关验签）→ cred（开始签）→ 打开验签」。
   - name: CREDENTIALS_REQUIRE_SIGNATURE

@@ -12,6 +12,11 @@ mod operators {
     //    自建缺失的挂载源，但那时属主是 root，所以我们先建、随后由 `gops sys perms` 归位）。
     //    拆挂后 configs/center **本身不再是挂载源**，但它仍必须由 localize 以部署账号创建。
     gx.cmd ( "mkdir -p configs/center configs/web configs/git-proxy identity/center artifacts" );
+    // ⓪' **现场变量判据（最早一刀）**：键名（拼错 / 旧名 / 已删变量）、必改项（还是仓库示例值）、
+    //    跨变量关系（开开放面 ⇒ 凭据开 + 角色齐 + 材料齐；开凭据 ⇒ cert/key/client-ca）。
+    //    为什么在最前：这些都不需要渲染产物，错了就不该继续写盘 —— 以前只能到 ⑦ 才发现，
+    //    而那时配置已经落盘、甚至已经被 `up` 进容器了。
+    gx.cmd ( "./scripts/check-stack.sh --gate --only values" );
     // ① 备料控制中心：CA（信任根 + 服务器证书，落站点身份 identity/center）+ 渲染值
     //    wist-center.value.json + 凭据密钥文件 `.wist/sec-value.yml`（缺什么补什么）。
     //    CA 已存在即跳过（换公章会让所有已分发信任根失效）。域名取合并后的值 WEB_WGC_DOMAIN。
@@ -79,6 +84,21 @@ mod operators {
     //    闸门语义：WARN 与「失败但不阻断」（如 CA-G 缺失）都不拦，只有真会把栈弄坏的才拦。
     //    首次部署也一样：`docker compose up` 之前就把错误的渲染拦下来。
     gx.cmd ( "./scripts/check-stack.sh --gate" );
+
+    // ⑥ 部署指纹（**必须最后**）：把「这次 localize 产出了什么」固化成逐文件 sha256，
+    //    写 `.run/deploy.json` + `.env` 的 `WIST_DEPLOY_STAMP`。
+    //    `scripts/deploy-stamp.sh check`（= `gx run start` 的第一步）拿它对盘 —— localize 之后手改
+    //    `.env` / 渲染产物 / `cred.toml` 再 start 会被直接拒，而不是默默跑一份没人检查过的配置。
+    gx.cmd ( "./scripts/deploy-stamp.sh write" );
+  }
+
+  // 启动（运维统一入口）：**先校验部署指纹，再 start**。
+  //
+  // `gops run start` 本身没有钩子，挡不住手改后启动；把入口收成 `gx run start`
+  // 是栈侧能做到的最硬一刀（直接 `gops run start` 仍然绕得过，见 scripts/deploy-stamp.sh 注释）。
+  flow start {
+    gx.cmd ( "./scripts/deploy-stamp.sh check" );
+    gx.cmd ( "gops run start" );
   }
 
   // 体检（`gops run diagnose`）：本系统专属的「期望」检查。
@@ -91,7 +111,13 @@ mod operators {
   // 把 `checks[]` 写到 `GOPS_DIAGNOSE_RESULT`。**只读**：不改盘、不 chmod、不重启。
   // 注意：GXL 里读 gops 注入的环境变量要用 $(printenv X)（`${X}` 取的是流程变量空间）。
   flow diagnose {
-    gx.cmd ( "./scripts/check-stack.sh" );
+    // 部署指纹单独一轮：它回答的是「跑的是不是检查过的那一版」——磁盘有没有被改过、
+    // 容器是不是在指纹之后才启动。闸门模式会跳过它，所以体检要显式带 `--only stamp`。
+    // 两轮都写同一个 `GOPS_DIAGNOSE_RESULT`（core 是**追加** checks[]，不会丢前面的）。
+    gx.cmd ( "./scripts/check-stack.sh --only stamp" );
+    // 域名解析：要网络（且超时不可控），所以只在这里单独一轮跑，localize 不带它。
+    gx.cmd ( "./scripts/check-stack.sh --only dns" );
+    gx.cmd ( "WIST_STACKCHECK_SKIP_STAMP=1 ./scripts/check-stack.sh" );
   }
 
 }

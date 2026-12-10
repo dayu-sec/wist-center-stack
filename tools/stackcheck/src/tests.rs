@@ -1,142 +1,25 @@
-//! center-stack 专属判据 + 通用判据的 re-export。
-//!
-//! 通用逻辑全部在 `wist-stackcheck-core::checks`；这里只保留：
-//! - `tls_certificate`：center 的叶证书是**固定路径**，且 SAN 要覆盖两个域名；
-//! - `api_domain`：测试与本地脚本用的派生 helper。
+//! 栈级判据的行为测试。判据本体在 `wist-stackcheck-core`；这里只验证
+//! 「一份 schema.yml + 一个栈目录」下判据给出的结论对不对（含端到端）。
 
-use std::fs;
-
-use wist_stackcheck_core::profile::Profile;
-use wist_stackcheck_core::{Finding, Stack};
-
-pub use wist_stackcheck_core::checks::*;
-pub use wist_stackcheck_core::x509::*;
-
-/// 与 `scripts/init-center.sh` 同口径：`API_WGC_DOMAIN` 留空 = `api.<WEB_WGC_DOMAIN>`。
-pub fn api_domain(vars: &Vars) -> Option<String> {
-    crate::profile::CENTER
-        .domains
-        .iter()
-        .find(|domain| domain.var == "API_WGC_DOMAIN")
-        .and_then(|domain| domain_value(vars, domain))
-}
-
-/// 中心叶证书必须在有效期内、且 SAN 覆盖 profile 里的每个域名（管理面 + 网关面）。
-pub fn tls_certificate(stack: &Stack, vars: &Vars, profile: &Profile) -> Vec<Finding> {
-    const CODE: &str = "tls.san_covers_domain";
-
-    let Some(relative) = profile.server_cert else {
-        return Vec::new();
-    };
-    let path = stack.at(relative);
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(err) => {
-            return vec![
-                Finding::fail(
-                    CODE,
-                    "中心服务器叶证书读不到",
-                    format!("{}：{err}", path.display()),
-                )
-                .with_hint("跑一次 `gops sys localize`（init-center.sh 会签发）"),
-            ];
-        }
-    };
-    let leaf = match wist_stackcheck_core::x509::parse_pem(&bytes) {
-        Ok(leaf) => leaf,
-        Err(err) => {
-            return vec![Finding::fail(
-                CODE,
-                format!("中心服务器叶证书：{err}"),
-                path.display().to_string(),
-            )];
-        }
-    };
-
-    if !leaf.valid {
-        return vec![
-            Finding::fail(
-                CODE,
-                "中心服务器叶证书不在有效期内",
-                format!("notBefore={} notAfter={}", leaf.not_before, leaf.not_after),
-            )
-            .with_hint("重新签发：`gops sys localize`（ensure-center-server-cert.sh 会重签）"),
-        ];
-    }
-
-    if !vars.ok() {
-        return vec![Finding::warn(
-            CODE,
-            "读不到变量，跳过 SAN 判定",
-            "证书本身在有效期内（这一项只能判 expire）",
-        )];
-    }
-
-    let mut domains: Vec<(&str, String)> = Vec::new();
-    for spec in profile.domains {
-        if let Some(value) = domain_value(vars, spec)
-            && !value.trim().is_empty()
-        {
-            domains.push((spec.var, value));
-        }
-    }
-    if domains.is_empty() {
-        return vec![Finding::warn(
-            CODE,
-            "站点域名为空，跳过 SAN 判定",
-            "证书本身在有效期内（这一项只能判 expire）",
-        )];
-    }
-
-    let mut uncovered = Vec::new();
-    for (label, domain) in &domains {
-        if !wist_stackcheck_core::x509::covers(&leaf, domain) {
-            uncovered.push(format!("{label}={domain}"));
-        }
-    }
-
-    if uncovered.is_empty() {
-        vec![Finding::ok(
-            CODE,
-            "叶证书 SAN 覆盖站点域名",
-            format!(
-                "{} ∈ [{}]",
-                domains
-                    .iter()
-                    .map(|(label, value)| format!("{label}={value}"))
-                    .collect::<Vec<_>>()
-                    .join("，"),
-                wist_stackcheck_core::x509::san_summary(&leaf)
-            ),
-        )]
-    } else {
-        vec![
-            Finding::fail(
-                CODE,
-                "叶证书 SAN 不覆盖站点域名",
-                format!(
-                    "未覆盖：{}；证书 SAN=[{}]",
-                    uncovered.join("，"),
-                    wist_stackcheck_core::x509::san_summary(&leaf)
-                ),
-            )
-            .with_hint(
-                "跑一次 `gops sys localize`（ensure-center-server-cert.sh 发现 SAN 缺域名会重签）",
-            ),
-        ]
-    }
-}
-#[cfg(test)]
-mod tests {
+    use std::fs;
     use std::fs::File;
     use std::time::Duration;
 
     use super::*;
-    use crate::Status;
-    use crate::profile;
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
     use std::time::SystemTime;
+    use wist_stackcheck_core::schema::{DomainEntry, Missing, MountKind, Schema};
+    use wist_stackcheck_core::x509::*;
+
+    /// 仓库里**真实**的契约（`sys/setting/schema.yml`）。
+    ///
+    /// 刻意不在测试里仿一份：仿的那份会和真身分叉，而“数据在 YAML” 的全部意义
+    /// 就是只改一处 —— 让测试直接吃它，schema 写错（字段名 / 路径 / 变量）就红。
+    fn schema() -> Schema {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        schema_api::load(&Stack::new(root)).expect("仓库里的 sys/setting/schema.yml 应当能解析")
+    }
 
     /// 临时栈根；`Drop` 时清理。
     struct Tree {
@@ -188,8 +71,60 @@ mod tests {
   value: center.dev.wist.lab
 - name: API_WGC_DOMAIN
   value: api.dev.wist.lab
+- name: GIT_PROXY_DOMAIN
+  value: wp-git.dev.wist.lab
+- name: PG_SUPERUSER_PASSWORD
+  value: demo
+- name: CENTER_OPEN_ADDR
+  value: ''
+- name: CENTER_OPEN_DOMAIN
+  value: ''
+- name: CENTER_OPEN_PUBLIC_URL
+  value: ''
+- name: CREDENTIALS_ENABLED
+  value: 'false'
+- name: CREDENTIALS_REQUIRE_SIGNATURE
+  value: 'true'
+- name: EVIDENCE_ENABLED
+  value: 'false'
+- name: FIELD_API_URL
+  value: ''
 - name: CENTER_API_HOST_PORT
   value: '3100'
+- name: CENTER_API_BIND_IP
+  value: 0.0.0.0
+- name: CENTER_ADMIN_HOST_PORT
+  value: '3102'
+- name: CENTER_ADMIN_BIND_IP
+  value: 127.0.0.1
+- name: CENTER_OPEN_HOST_PORT
+  value: '3104'
+- name: CENTER_OPEN_BIND_IP
+  value: 127.0.0.1
+- name: CREDENTIALS_HOST_PORT
+  value: '3103'
+- name: CREDENTIALS_BIND_IP
+  value: 127.0.0.1
+- name: WEB_HOST_PORT
+  value: '1443'
+- name: WEB_BIND_IP
+  value: 127.0.0.1
+- name: GIT_PROXY_HOST_PORT
+  value: '18082'
+- name: GIT_PROXY_BIND_IP
+  value: 127.0.0.1
+- name: WPARSE_PROXY_HOST_PORT
+  value: '18083'
+- name: WPARSE_PROXY_BIND_IP
+  value: 127.0.0.1
+- name: PG_HOST_PORT
+  value: '55432'
+- name: PG_BIND_IP
+  value: 127.0.0.1
+- name: VM_HOST_PORT
+  value: '28429'
+- name: VM_BIND_IP
+  value: 127.0.0.1
 - name: CENTER_CONFIG_DIR
   value: ./configs/center
 - name: CENTER_ARTIFACT_DIR
@@ -204,6 +139,25 @@ mod tests {
 
     fn vars(tree: &Tree) -> Vars {
         Vars::load(&tree.stack())
+    }
+
+    /// 仓库里**真实**的域名契约（`sys/setting/schema.yml`）。
+    ///
+    /// 刻意不在这里仿一份：仿的那份会和真身分叉，而这次重构的理由就是
+    /// 「域名清单独一份」—— 让测试直接吃它，schema 写错就红。
+    fn domains() -> Vec<DomainEntry> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        wist_stackcheck_core::schema::load(&Stack::new(root))
+            .expect("仓库里的 sys/setting/schema.yml 应当能解析")
+            .domains
+    }
+
+    fn api_domain(vars: &Vars) -> Option<String> {
+        let domains = domains();
+        let entry = domains
+            .iter()
+            .find(|entry| entry.var() == "API_WGC_DOMAIN")?;
+        domain_value(vars, entry)
     }
 
     #[test]
@@ -253,7 +207,7 @@ mod tests {
         file.set_modified(SystemTime::now() - Duration::from_secs(60))
             .unwrap();
 
-        let findings = render_freshness(&tree.stack(), &profile::CENTER);
+        let findings = render_freshness(&tree.stack(), &schema());
         let finding = findings
             .iter()
             .find(|finding| finding.code == "render.freshness.center")
@@ -270,7 +224,7 @@ mod tests {
             "protocol_version = \"1.0\"\n",
         );
 
-        let findings = render_freshness(&tree.stack(), &profile::CENTER);
+        let findings = render_freshness(&tree.stack(), &schema());
         let finding = findings
             .iter()
             .find(|finding| finding.code == "render.freshness.center")
@@ -285,7 +239,7 @@ mod tests {
             "configs/center/wist-center.toml",
             "[server]\npublic_url = \"https://center.warpinsight.example\"\n",
         );
-        let findings = render_placeholders(&tree.stack(), &profile::CENTER);
+        let findings = render_placeholders(&tree.stack(), &schema());
         let finding = &findings[0];
         assert_eq!(finding.status, Status::Fail);
         assert!(
@@ -298,7 +252,7 @@ mod tests {
     #[test]
     fn placeholder_scan_with_no_files_is_a_warning_not_ok() {
         let tree = Tree::new("placeholder-empty");
-        let findings = render_placeholders(&tree.stack(), &profile::CENTER);
+        let findings = render_placeholders(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Warn, "{findings:#?}");
     }
 
@@ -321,7 +275,7 @@ mod tests {
             ".env",
             "WEB_WGC_DOMAIN=center.example.com\nAPI_WGC_DOMAIN=\n",
         );
-        let findings = domain_configured(&vars(&tree), &profile::CENTER);
+        let findings = domain_configured(&vars(&tree), &domains());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(findings[0].blocking);
     }
@@ -330,7 +284,7 @@ mod tests {
     fn accepts_real_domains() {
         let tree = Tree::new("domain-ok");
         tree.write("sys/merged_vars.yml", VARS);
-        let findings = domain_configured(&vars(&tree), &profile::CENTER);
+        let findings = domain_configured(&vars(&tree), &domains());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
@@ -340,13 +294,13 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let tree = Tree::new("no-secret");
-        for spec in profile::CENTER.secret_files {
-            if spec.missing == crate::profile::Missing::Fail && spec.path != ".wist/sec-value.yml" {
-                let path = tree.write(spec.path, "x\n");
+        for spec in schema().secret_files {
+            if spec.missing == Missing::Fail && spec.path != ".wist/sec-value.yml" {
+                let path = tree.write(&spec.path, "x\n");
                 fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
             }
         }
-        let findings = secret_perms(&tree.stack(), &profile::CENTER);
+        let findings = secret_perms(&tree.stack(), &schema());
         let finding = findings
             .iter()
             .find(|finding| finding.code == "secret.file_mode")
@@ -361,16 +315,16 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let tree = Tree::new("secret-modes");
-        for spec in profile::CENTER.secret_files {
-            let path = tree.write(spec.path, "x\n");
+        for spec in schema().secret_files {
+            let path = tree.write(&spec.path, "x\n");
             fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
         }
-        let findings = secret_perms(&tree.stack(), &profile::CENTER);
+        let findings = secret_perms(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
 
         let path = tree.root.join("configs/center/center.env");
         fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
-        let findings = secret_perms(&tree.stack(), &profile::CENTER);
+        let findings = secret_perms(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(findings[0].blocking);
     }
@@ -378,14 +332,14 @@ mod tests {
     #[test]
     fn flags_missing_identity_files_and_only_blocks_on_real_ones() {
         let tree = Tree::new("identity-missing");
-        let findings = identity_files(&tree.stack(), &profile::CENTER);
+        let findings = identity_files(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Fail);
         assert!(findings[0].blocking, "缺叶证书会让中心/TLS 直接坏");
 
-        for spec in profile::CENTER.identity_files {
-            tree.write(spec.path, "x\n");
+        for spec in schema().identity_files {
+            tree.write(&spec.path, "x\n");
         }
-        let findings = identity_files(&tree.stack(), &profile::CENTER);
+        let findings = identity_files(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Ok);
     }
 
@@ -421,10 +375,10 @@ services:
 
     fn full_compose() -> String {
         let mut out = String::from("services:\n  x:\n    volumes:\n");
-        for spec in profile::CENTER.mounts {
+        for spec in schema().mounts {
             out.push_str(&format!(
                 "      - {}:{}:ro\n",
-                spec.source_expr, spec.target
+                spec.source, spec.target
             ));
         }
         out
@@ -435,17 +389,18 @@ services:
         let tree = Tree::new("mount-ok");
         tree.write("sys/merged_vars.yml", VARS);
         tree.write("sys/docker-compose.yml", &full_compose());
-        for spec in profile::CENTER.mounts {
+        for spec in schema().mounts {
             match spec.kind {
-                crate::profile::MountKind::File => {
-                    tree.write(spec.expected_host, "x\n");
+                MountKind::File => {
+                    tree.write(&spec.expected_host, "x\n");
                 }
-                crate::profile::MountKind::Dir => {
-                    tree.mkdir(spec.expected_host);
+                MountKind::Dir => {
+                    tree.mkdir(&spec.expected_host);
                 }
+                MountKind::Socket => {}
             }
         }
-        let findings = layout_mounts(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = layout_mounts(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
@@ -462,17 +417,18 @@ services:
              PG_INITDB_DIR=./sys/db/initdb\n",
         );
         tree.write("sys/docker-compose.yml", &full_compose());
-        for spec in profile::CENTER.mounts {
+        for spec in schema().mounts {
             match spec.kind {
-                crate::profile::MountKind::File => {
-                    tree.write(spec.expected_host, "x\n");
+                MountKind::File => {
+                    tree.write(&spec.expected_host, "x\n");
                 }
-                crate::profile::MountKind::Dir => {
-                    tree.mkdir(spec.expected_host);
+                MountKind::Dir => {
+                    tree.mkdir(&spec.expected_host);
                 }
+                MountKind::Socket => {}
             }
         }
-        let findings = layout_mounts(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = layout_mounts(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(
             findings[0].detail.contains("configs/center"),
@@ -498,7 +454,7 @@ services:
             "CENTER_PUBLIC_URL=https://api.old.wist.lab:3100\n",
         );
 
-        let findings = public_url(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = public_url(&tree.stack(), &vars(&tree), &schema(), &domains());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(
             !findings[0].blocking,
@@ -527,7 +483,7 @@ services:
             "CENTER_PUBLIC_URL=https://api.dev.wist.lab:3100\n",
         );
 
-        let findings = public_url(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = public_url(&tree.stack(), &vars(&tree), &schema(), &domains());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
@@ -547,7 +503,7 @@ services:
             "identity/center/.env",
             "CENTER_PUBLIC_URL=https://api.dev.wist.lab:3100\n",
         );
-        let findings = public_url(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = public_url(&tree.stack(), &vars(&tree), &schema(), &domains());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(findings[0].detail.contains("重复"), "{findings:#?}");
     }
@@ -555,12 +511,12 @@ services:
     #[test]
     fn flags_missing_schema_file() {
         let tree = Tree::new("schema-missing");
-        let findings = database_initdb(&tree.stack(), &profile::CENTER);
+        let findings = database_initdb(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Fail);
         assert!(findings[0].blocking);
 
         tree.write("sys/db/initdb/01_schema.sql", "CREATE TABLE t (id int);\n");
-        let findings = database_initdb(&tree.stack(), &profile::CENTER);
+        let findings = database_initdb(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Ok);
     }
 
@@ -676,7 +632,7 @@ services:
     fn freshness_warns_when_the_rendered_product_is_missing() {
         let tree = Tree::new("freshness-missing");
         tree.write("configs/center/wist-center.value.json", "{}\n");
-        let findings = render_freshness(&tree.stack(), &profile::CENTER);
+        let findings = render_freshness(&tree.stack(), &schema());
         let finding = findings
             .iter()
             .find(|finding| finding.code == "render.freshness.center")
@@ -688,7 +644,7 @@ services:
     fn freshness_warns_when_only_the_rendered_product_exists() {
         let tree = Tree::new("freshness-no-source");
         tree.write("configs/center/wist-center.toml", "[server]\n");
-        let findings = render_freshness(&tree.stack(), &profile::CENTER);
+        let findings = render_freshness(&tree.stack(), &schema());
         let finding = findings
             .iter()
             .find(|finding| finding.code == "render.freshness.center")
@@ -748,7 +704,7 @@ services:
             "identity/center/wist-center-pub.toml",
             "[server]\npublic_url = \"${CENTER_PUBLIC_URL:-https://x}\"\n",
         );
-        let findings = public_url(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = public_url(&tree.stack(), &vars(&tree), &schema(), &domains());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(findings[0].blocking);
     }
@@ -759,7 +715,7 @@ services:
         tree.write("identity/center/control-center-server.crt", TEST_CERT);
         let vars = vars(&tree);
         assert!(!vars.ok());
-        let findings = tls_certificate(&tree.stack(), &vars, &profile::CENTER);
+        let findings = tls_certificate(&tree.stack(), &vars, &schema());
         assert_eq!(findings[0].status, Status::Warn, "{findings:#?}");
     }
 
@@ -767,7 +723,7 @@ services:
     fn empty_schema_file_is_a_failure() {
         let tree = Tree::new("schema-empty");
         tree.write("sys/db/initdb/01_schema.sql", "");
-        let findings = database_initdb(&tree.stack(), &profile::CENTER);
+        let findings = database_initdb(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Fail);
         assert!(findings[0].title.contains("为空"), "{findings:#?}");
     }
@@ -800,7 +756,7 @@ services:
     fn offline_skips_image_probe() {
         let tree = Tree::new("offline");
         tree.write("sys/merged_vars.yml", VARS);
-        let findings = image_reachable(&tree.stack(), &vars(&tree), &profile::CENTER, true);
+        let findings = image_reachable(&tree.stack(), &vars(&tree), &schema(), true);
         assert_eq!(findings[0].status, Status::Ok);
         assert_eq!(findings[0].code, "image.reachable");
     }
@@ -901,12 +857,12 @@ services:
         // 没有顶格 `name:` 时，compose 项目名 = 栈目录名（不是缩进的卷名）。
         let expected = tree.root.file_name().unwrap().to_str().unwrap().to_string();
         assert_eq!(
-            compose_project_name(&tree.stack(), compose, &profile::CENTER),
+            compose_project_name(&tree.stack(), compose, &schema()),
             expected
         );
         let compose = "name: real-project\nservices: {}\n";
         assert_eq!(
-            compose_project_name(&tree.stack(), compose, &profile::CENTER),
+            compose_project_name(&tree.stack(), compose, &schema()),
             "real-project"
         );
     }
@@ -966,7 +922,7 @@ services:
         let findings = ports_available_with(
             &tree.stack(),
             &vars,
-            &profile::CENTER,
+            &schema(),
             &compose,
             Some(&ours),
         );
@@ -976,14 +932,14 @@ services:
         let findings = ports_available_with(
             &tree.stack(),
             &vars,
-            &profile::CENTER,
+            &schema(),
             &compose,
             Some(&none),
         );
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(findings[0].blocking);
 
-        let findings = ports_available_with(&tree.stack(), &vars, &profile::CENTER, &compose, None);
+        let findings = ports_available_with(&tree.stack(), &vars, &schema(), &compose, None);
         assert_eq!(findings[0].status, Status::Warn, "{findings:#?}");
     }
 
@@ -1005,21 +961,47 @@ services:
     #[test]
     fn tls_accepts_cert_san_covers_both_domains() {
         let tree = tls_tree("tls-ok", "center.test", "api.test");
-        let findings = tls_certificate(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = tls_certificate(&tree.stack(), &vars(&tree), &schema());
+        assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
+    }
+
+    #[test]
+    fn tls_checks_git_proxy_domain_too() {
+        // `init-center.sh` 会把 `GIT_PROXY_DOMAIN` 加进叶证书 SAN，
+        // 所以它进了契约（`san: true`）后，判据也必须看到它。
+        let tree = tls_tree("tls-git-proxy", "center.test", "api.test");
+        tree.write(
+            ".env",
+            "WEB_WGC_DOMAIN=center.test\nAPI_WGC_DOMAIN=api.test\nGIT_PROXY_DOMAIN=wp-git.test\n",
+        );
+        let findings = tls_certificate(&tree.stack(), &vars(&tree), &schema());
+        assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
+        assert!(findings[0].detail.contains("wp-git.test"), "{findings:#?}");
+    }
+
+    #[test]
+    fn tls_skips_domains_marked_san_false() {
+        // 开放面允许是 NAT / 外部域名 —— 声明了但不在叶证书里，不该报 FAIL。
+        let tree = tls_tree("tls-open-domain", "center.test", "api.test");
+        tree.write(
+            ".env",
+            "WEB_WGC_DOMAIN=center.test\nAPI_WGC_DOMAIN=api.test\nCENTER_OPEN_DOMAIN=nat.example.org\n",
+        );
+        let findings = tls_certificate(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
     #[test]
     fn tls_accepts_wildcard_one_level_and_ip_san() {
         let tree = tls_tree("tls-wild", "x.wild.test", "127.0.0.1");
-        let findings = tls_certificate(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = tls_certificate(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
     #[test]
     fn tls_rejects_two_level_wildcard_and_suffix_attack() {
         let tree = tls_tree("tls-bad", "y.x.wild.test", "center.test.evil.net");
-        let findings = tls_certificate(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = tls_certificate(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(findings[0].blocking);
         assert!(
@@ -1032,12 +1014,12 @@ services:
     fn tls_reports_missing_and_invalid_cert() {
         let tree = Tree::new("tls-missing");
         tree.write("sys/merged_vars.yml", VARS);
-        let findings = tls_certificate(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = tls_certificate(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Fail);
         assert!(findings[0].blocking);
 
         tree.write("identity/center/control-center-server.crt", "not a pem");
-        let findings = tls_certificate(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = tls_certificate(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Fail);
         assert!(findings[0].title.contains("PEM"), "{findings:#?}");
     }
@@ -1053,19 +1035,19 @@ services:
             "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n",
         );
         fs::set_permissions(&key, fs::Permissions::from_mode(0o644)).unwrap();
-        let findings = private_key_mode(&tree.stack(), &profile::CENTER);
+        let findings = private_key_mode(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(findings[0].blocking);
 
         fs::set_permissions(&key, fs::Permissions::from_mode(0o640)).unwrap();
-        let findings = private_key_mode(&tree.stack(), &profile::CENTER);
+        let findings = private_key_mode(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
     #[test]
     fn private_key_scan_warns_when_nothing_found() {
         let tree = Tree::new("private-key-none");
-        let findings = private_key_mode(&tree.stack(), &profile::CENTER);
+        let findings = private_key_mode(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Warn, "{findings:#?}");
     }
 
@@ -1075,7 +1057,7 @@ services:
         tree.write("identity/center/control-center.pem", "x");
         tree.write("identity/center/control-center-server.crt", "x");
         tree.write("identity/center/control-center-server.key", "x");
-        let findings = identity_files(&tree.stack(), &profile::CENTER);
+        let findings = identity_files(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Fail);
         assert!(!findings[0].blocking, "缺 CA-G / CA 私钥不该拦升级");
     }
@@ -1086,28 +1068,29 @@ services:
         use std::os::unix::fs::PermissionsExt;
 
         let tree = Tree::new("secret-group-write");
-        for spec in profile::CENTER.secret_files {
-            tree.write(spec.path, "x\n");
+        for spec in schema().secret_files {
+            tree.write(&spec.path, "x\n");
             let path = tree.root.join(spec.path);
             fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
         }
         let secret = tree.root.join(".wist/sec-value.yml");
         fs::set_permissions(&secret, fs::Permissions::from_mode(0o660)).unwrap();
-        let findings = secret_perms(&tree.stack(), &profile::CENTER);
+        let findings = secret_perms(&tree.stack(), &schema());
         assert_eq!(findings[0].status, Status::Warn, "{findings:#?}");
     }
 
     // ── 第五轮补充：挂载 / public_url / 端到端 ───────────────────────────
 
     fn create_expected_mount_sources(tree: &Tree) {
-        for spec in profile::CENTER.mounts {
+        for spec in schema().mounts {
             match spec.kind {
-                crate::profile::MountKind::File => {
-                    tree.write(spec.expected_host, "x\n");
+                MountKind::File => {
+                    tree.write(&spec.expected_host, "x\n");
                 }
-                crate::profile::MountKind::Dir => {
-                    tree.mkdir(spec.expected_host);
+                MountKind::Dir => {
+                    tree.mkdir(&spec.expected_host);
                 }
+                MountKind::Socket => {}
             }
         }
     }
@@ -1116,7 +1099,7 @@ services:
     fn missing_compose_is_reported_by_layout() {
         let tree = Tree::new("mount-no-compose");
         tree.write("sys/merged_vars.yml", VARS);
-        let findings = layout_mounts(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = layout_mounts(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
     }
 
@@ -1127,7 +1110,7 @@ services:
         let compose = full_compose().replace("/wist-center/artifacts", "/wrong/artifacts");
         tree.write("sys/docker-compose.yml", &compose);
         create_expected_mount_sources(&tree);
-        let findings = layout_mounts(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = layout_mounts(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(findings[0].detail.contains("挂到"), "{findings:#?}");
 
@@ -1137,7 +1120,7 @@ services:
         tree.write("sys/docker-compose.yml", &full_compose());
         create_expected_mount_sources(&tree);
         fs::remove_dir_all(tree.root.join("configs/center/logs")).unwrap();
-        let findings = layout_mounts(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = layout_mounts(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Fail, "{findings:#?}");
         assert!(
             findings[0].detail.contains("configs/center/logs"),
@@ -1150,15 +1133,15 @@ services:
         let tree = Tree::new("mount-long");
         tree.write("sys/merged_vars.yml", VARS);
         let mut compose = String::from("services:\n  x:\n    volumes:\n");
-        for spec in profile::CENTER.mounts {
+        for spec in schema().mounts {
             compose.push_str(&format!(
                 "      - type: bind\n        source: {}\n        target: {}\n",
-                spec.source_expr, spec.target
+                spec.source, spec.target
             ));
         }
         tree.write("sys/docker-compose.yml", &compose);
         create_expected_mount_sources(&tree);
-        let findings = layout_mounts(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = layout_mounts(&tree.stack(), &vars(&tree), &schema());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
@@ -1171,7 +1154,7 @@ services:
             "identity/center/wist-center-pub.toml",
             "[server]\npublic_url = \"${CENTER_PUBLIC_URL:-https://x}\"\n",
         );
-        let findings = public_url(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = public_url(&tree.stack(), &vars(&tree), &schema(), &domains());
         assert_eq!(findings[0].status, Status::Warn, "{findings:#?}");
     }
 
@@ -1188,7 +1171,7 @@ services:
             "identity/center/.env",
             "CENTER_PUBLIC_URL=https://api.dev.wist.lab:3100\n",
         );
-        let findings = public_url(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = public_url(&tree.stack(), &vars(&tree), &schema(), &domains());
         assert_eq!(findings[0].status, Status::Warn, "{findings:#?}");
         assert!(findings[0].detail.contains("写死"), "{findings:#?}");
     }
@@ -1209,7 +1192,7 @@ services:
             "identity/center/.env",
             "CENTER_PUBLIC_URL=https://api.test/\n",
         );
-        let findings = public_url(&tree.stack(), &vars(&tree), &profile::CENTER);
+        let findings = public_url(&tree.stack(), &vars(&tree), &schema(), &domains());
         assert_eq!(findings[0].status, Status::Ok, "{findings:#?}");
     }
 
@@ -1220,12 +1203,20 @@ services:
             ".env",
             "WEB_WGC_DOMAIN=center.test\n\
              API_WGC_DOMAIN=api.test\n\
+             GIT_PROXY_DOMAIN=wp-git.wild.test\n\
              CENTER_API_HOST_PORT=3100\n\
              CENTER_CONFIG_DIR=./configs/center\n\
              CENTER_ARTIFACT_DIR=./artifacts\n\
              GIT_PROXY_CONFIG_DIR=./configs/git-proxy\n\
              WEB_NGINX_CONF=./configs/web/nginx.conf\n\
              PG_INITDB_DIR=./sys/db/initdb\n",
+        );
+        // 现场值文件：`values.*` 判据的输入（键名 / 必改项）。
+        tree.write(
+            "values/center-test/sys_value.yml",
+            "WEB_WGC_DOMAIN: center.test\n\
+             API_WGC_DOMAIN: api.test\n\
+             GIT_PROXY_DOMAIN: wp-git.wild.test\n",
         );
         tree.write("sys/merged_vars.yml", VARS);
         tree.write("sys/docker-compose.yml", &full_compose());
@@ -1273,7 +1264,7 @@ services:
             }
         }
 
-        // 站点身份：叶证书用固定 fixture（SAN 覆盖 center.test / api.test / IP）。
+        // 站点身份：叶证书用固定 fixture（SAN 覆盖 center.test / api.test / *.wild.test / IP）。
         tree.write("identity/center/control-center.pem", "x\n");
         tree.write("identity/center/control-center-server.crt", TEST_CERT);
         for rel in [
@@ -1306,6 +1297,27 @@ services:
         }
         tree.write("sys/db/initdb/01_schema.sql", "CREATE TABLE t (id int);\n");
 
+        // 变量契约：判据表只有一份，叶子在 `sys/setting/schema.yml`（测试用仓库那一份）。
+        {
+            let schema = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../sys/setting/schema.yml");
+            tree.mkdir("sys/setting");
+            fs::copy(&schema, tree.root.join("sys/setting/schema.yml")).expect("copy schema.yml");
+        }
+
+        // 部署指纹：用仓库里的**写入口**生成 —— 与 `check` 同一份代码（文件表 + 摘要算法），
+        // 避免测试里再造一份“以为对”的指纹。脚本要放进栈根（`stamp.matches` 从栈根找它）。
+        let script =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/deploy-stamp.sh");
+        tree.mkdir("scripts");
+        fs::copy(&script, tree.root.join("scripts/deploy-stamp.sh")).expect("copy deploy-stamp.sh");
+        let status = std::process::Command::new("bash")
+            .arg(tree.root.join("scripts/deploy-stamp.sh"))
+            .arg("write")
+            .status()
+            .expect("write deploy stamp");
+        assert!(status.success(), "deploy-stamp.sh write 失败");
+
         let findings = crate::run_with(
             &tree.stack(),
             &crate::Options {
@@ -1323,7 +1335,6 @@ services:
         let total = codes.len();
         codes.sort_unstable();
         codes.dedup();
-        assert_eq!(codes.len(), total, "同一次运行里 code 不能重复");
-        assert_eq!(total, 15, "判据数量变了要同步文档");
+        assert_eq!(codes.len(), total, "同一次运行里 code 不能重复：{codes:?}");
+        assert_eq!(total, 27, "判据数量变了要同步文档；现在：{codes:?}");
     }
-}
