@@ -3,6 +3,25 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.14.10-alpha] - 2026-12-13
+
+**跟版中心 0.44.0 / 前端 0.35.0：开放面 Agent 发现、TLS 证书自检、写路径 dry_run。**
+
+### 变更
+
+- `CENTER_IMAGE_TAG` → **`v0.44.0-alpha`**：新增 `GET /api/v1/open/agents`、
+  `POST /api/v1/open/investigations?dry_run=true`；控制台「接口状态」新增对外 TLS 证书探活。
+- `CENTER_WEB_IMAGE_TAG` → **`v0.35.0-alpha`**：接口可用性页展示 TLS 证书状态 / 到期时间，
+  「执行自检」新增写路径 dry_run。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步抬档。
+
+### 升级注意
+
+- 两个镜像一起升。新中心 + 旧前端：页面会把 TLS 的 `warning` / `not_verified` 显示成红色；
+  旧中心 + 新前端：自检少 dry_run 一条、接口状态少 TLS 一条，其余功能不受影响。
+- 要看到「对外 TLS」探活，现场需要配好 `CENTER_OPEN_PUBLIC_URL`（或域名派生）与中心证书；
+  TLS 在 LB 终止时该探活会显示「未验证」，不是故障。
+
 ## [0.14.9-alpha] - 2026-12-10
 
 **跟版中心 0.43.0 / 前端 0.34.3：开放面的「执行」改由中心代发。**
