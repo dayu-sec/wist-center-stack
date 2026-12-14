@@ -124,6 +124,10 @@ domains:
 public_surface: { bind: WEB_BIND_IP, label: Web }
 
 # ── cred 接入材料：`cred_role_any` 谓词读它 ─────────────────────────────────
+# `cred.toml` 里**没有** `roles` 键时，center 运行期的默认 `known_roles`（0.41+ = admin + api）。
+# 接入脚本的早期版本只留注释（不会写 roles）；没有这行回落，开开放面会被判成「roles 不含 api」。
+# 显式 `roles = []` 不走回落 —— 那是「一个角色都不认」的真实配置。
+cred_role_defaults: [admin, api]
 cred_toml: identity/center/cred/cred.toml
 
 # ── 模板里可以引用、但不在变量表里的键（现场态 / 密钥类）───────────────────

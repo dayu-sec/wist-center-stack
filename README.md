@@ -384,8 +384,9 @@ https://<wp-git>:18082/wp-infra
 
    > `--roles` 要带 `api`：不用的现场可以不带，但只要开开放面就必须有。
    > （旧名 `investigation:run` 中心仍收，只为一版兼容期保留。）
-   > 注意 `cred.toml` 是**这条命令被生成的那一刻**按 cred 里**已登记**的角色渲染的 ——
-   > 第一次带的 `--roles` 只更新 cred 侧注册表，本地文件还是旧角色；**再生成一张券重跑一次**才能落地。
+   > 旧版接入脚本只把 `--roles` 记到 cred 注册表，`cred.toml` 里仍是注释态；
+   > 本仓的 `scripts/enable-open-face.sh` 会按本次上报补上 `[verify] roles`，
+   > 不需要再开一张券重跑。
 3. 开关**默认已开**（`sys/setting/vars.yml` 的 `CREDENTIALS_ENABLED: 'true'`）。没接入 cred 的
    现场要显式关掉（`values/<系统名>/sys_value.yml` 里设 `'false'`），否则 localize 会因为
    `identity/center/cred/` 缺材料**直接失败**。
@@ -395,7 +396,7 @@ https://<wp-git>:18082/wp-infra
    0.4（开始签名）后再改回 `'true'` —— 顺序是「验证方先升（可先关验签）→ cred 开始签 → 打开验签」。
    开了验签后，旧的无签名记录会在加载时被丢弃；请在 cred 页面「重推」。
 4. `gops sys localize`（会校验 `identity/center/cred/` 的四件材料：`server.crt` / `server.key` /
-   `client-ca.pem` / `issuer-signing.pub`）→ `gops run restart`。
+   `client-ca.pem` / `issuer-signing.pub`）→ `gops run stop && gops run start`。
 
    > 本版本之前接入过的现场：请重新生成一条接入命令再跑一次，把 `issuer-signing.pub` 补下来；
    > 旧记录没有签名，开启 `require_signature` 后会在加载时被丢弃，需要让 cred 重新推送
@@ -435,6 +436,19 @@ GET  /api/v1/open/openapi.json        公开，无需令牌
 1. 先按上一节完成 `wist-cred` 接入（`CREDENTIALS_ENABLED` 默认已开），且该 peer 的 roles **含
    `api`**；
 2. 再在 `values/<系统名>/sys_value.yml` 里配开放面变量并 `gops sys localize && gops run start`。
+
+可以一步做完（幂等；`--endpoint` 是 cred 页面里登记的收数地址）：
+
+```bash
+./scripts/enable-open-face.sh \
+  --endpoint https://<cred 能访问到的中心地址>:3103/api/v1/internal/credentials \
+  --apply
+```
+
+它只做本地准备：校验材料与证书 SAN、补 `cred.toml` 的 `roles`、把
+`CREDENTIALS_ENABLED` / `CREDENTIALS_BIND_IP` / `CENTER_OPEN_ADDR` /
+`CENTER_OPEN_DOMAIN` 写进现场值，然后 localize + stop/start 并探活。
+`--host` 默认取 endpoint 的 host；跨主机时用 `--bind-ip` 指定中心的内网 IP。
 
 | 变量 | 默认 | 作用 |
 |---|---|---|

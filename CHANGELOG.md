@@ -3,6 +3,22 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [未发布]
+
+### 新增
+
+- `scripts/enable-open-face.sh`：把「已接入 cred、但还没开开放面」的现场一步收敛 ——
+  校验材料与证书 SAN、修 `cred.toml` 的 `roles`、按现场值写入 4 个变量、
+  `gops sys localize` + `gops run stop && gops run start`，并探活开放面。
+
+### 变更
+
+- **开开放面不再被 `cred.toml` 的注释态 `roles` 拦住**：`sys/setting/schema.yml` 新增
+  `cred_role_defaults: [admin, api]`。`cred.toml` 没有 `roles` 键时按 center 运行期默认
+  （0.41+ = `admin` + `api`）判；显式 `roles = []` 仍按失败处理。
+  ⚠ 依赖 `wist-stackcheck-core` 的 `cred_role_defaults`（0.3.3+）：按跨仓顺序**先发 core**，
+  再在本仓 `cargo update -p wist-stackcheck-core --precise 0.3.3` 并提交 `Cargo.lock`。
+
 ## [0.14.10-alpha] - 2026-12-13
 
 **跟版中心 0.44.0 / 前端 0.35.0：开放面 Agent 发现、TLS 证书自检、写路径 dry_run。**
