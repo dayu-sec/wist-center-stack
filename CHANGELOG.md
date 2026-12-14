@@ -3,7 +3,7 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
-## [未发布]
+## [0.15.0-alpha] - 2026-12-14
 
 ### 新增
 
@@ -13,11 +13,12 @@
 
 ### 变更
 
+- `CENTER_WEB_IMAGE_TAG` → `v0.35.1-alpha`：开放面未启用时「执行自检」置灰并说明原因；
+  自检错误码行内展示，全部 401 时给出「令牌未通过鉴权」的结论。
 - **开开放面不再被 `cred.toml` 的注释态 `roles` 拦住**：`sys/setting/schema.yml` 新增
   `cred_role_defaults: [admin, api]`。`cred.toml` 没有 `roles` 键时按 center 运行期默认
   （0.41+ = `admin` + `api`）判；显式 `roles = []` 仍按失败处理。
-  ⚠ 依赖 `wist-stackcheck-core` 的 `cred_role_defaults`（0.3.3+）：按跨仓顺序**先发 core**，
-  再在本仓 `cargo update -p wist-stackcheck-core --precise 0.3.3` 并提交 `Cargo.lock`。
+  本版随 `wist-stackcheck-core` **0.3.3** 发布（`Cargo.lock` 已同步）。
 
 ## [0.14.10-alpha] - 2026-12-13
 
