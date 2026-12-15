@@ -61,6 +61,30 @@ system:
   - name: EVIDENCE_CA_FILE
     value: /wist-center/ca/evidence-ca.pem
 
+  # ── Hub 软件源（`[packages.hub]`）──────────────────────────────────────
+  # 开启后「安装包录入」自动探测最新版本**优先**调 Hub 开放面 API
+  # （`/open/v1/components/{component}/downloads`），失败回退 GitHub / COS。
+  #
+  # HUB_SOURCE_BASE_URL：Hub 控制台「接口清单」页显示的只读「调用基地址」
+  #   （即 Hub 的 `[open].public_base_url`，如 `https://hub.example:19445`）；
+  #   也接受控制台入口 `https://<hub>:8443/api`（此时按管理面解析，token 需 admin 角色）。
+  # token 不在这里：`.wist/sec-value.yml` 的 `hub_source_token`（→ `${SEC_HUB_SOURCE_TOKEN}`，
+  #   wist-cred 签发的 `wcr_…`；开放面需 `download` 角色 + `resources.components`）。
+  # 默认关闭：不渲染 `[packages.hub]`，不影响现有 GitHub / COS 探测。
+  - name: HUB_SOURCE_ENABLED
+    value: 'false'
+  - name: HUB_SOURCE_BASE_URL
+    value: ''
+  # 可选：Hub 站点私有 CA（容器内 PEM 路径，如 `/wist-center/ca/hub-ca.pem`）。
+  # Hub 用自签 web CA 时必填；留空 = 只用系统根。把 CA 文件放到栈根 `identity/center/hub-ca.pem`
+  # （整个 identity/center 已只读挂在 `/wist-center/ca`）。
+  - name: HUB_SOURCE_CA_FILE
+    value: ''
+  # 仅本地开发 / 自签 Hub 联调：跳过 Hub TLS 证书校验（与 ca_file 互斥）。
+  # 生产不要开；有 Hub Web CA 时用 `HUB_SOURCE_CA_FILE`。
+  - name: HUB_SOURCE_INSECURE_TLS
+    value: 'false'
+
   # 观测镜像 tag（源前缀见 VM_REGISTRY）
   - name: VM_IMAGE_TAG
     value: v1.154.0

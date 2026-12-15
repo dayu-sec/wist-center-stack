@@ -27,6 +27,17 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # 入口 HTML 不缓存：带 hash 的 assets 可长缓存，但 index.html 必须每次重新验证，
+    # 否则升级后浏览器会继续加载旧 bundle（新包已替换、页面却看不到变化）。
+    location = / {
+        add_header Cache-Control "no-cache";
+        try_files /index.html =404;
+    }
+
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
     # /api 反代到中心的**管理面 listener（3102）**（**https**）。proxy_pass 不带 URI、也不 rewrite —— 原样透传 /api/...。
     # 管理面不校客户端证书（浏览器没有网关证书），仍是服务器证书 TLS + Bearer admin token。
     # proxy_ssl_verify off：中心的服务器证书由站点 CA-S 签发，容器内这一跳不做链校验（同一份只读挂载身份）。

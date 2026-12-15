@@ -74,7 +74,22 @@ object_storage_secret_key = ""
 # `github_proxy`（每组件可选）：GitHub 制品的镜像 / 加速通道。配了它，解析出来的
 # `artifact_url` 就是 `<通道>/<https://github.com/...>`（与 COS 同理：**记录进去的就是镜像地址**，
 # 网关安装 / 升级的脚本只管照 URL 下载）。不配 = 直连 github.com。
+#
+# `[packages.hub]`（可选）：配置后「安装包录入」的最新型号探测**优先**查 Hub 开放面 API
+# （`{base_url}/open/v1/components/{component}/downloads`），失败回退 GitHub / COS。
+# `base_url` 填 Hub 开放面基址（如 `https://hub.jingang.cloud:2048`，不是控制台页面地址）；
+# 也接受控制台入口（`https://<hub>:8443/api`），此时按管理面解析（token 需 admin 角色）。
+# `token` 是 wist-cred 签发的 `wcr_…`（开放面需 download 角色 + resources.components），
+# 来自密钥文件 `.wist/sec-value.yml` 的 `hub_source_token`。
+# `HUB_SOURCE_ENABLED=false`（缺省）时不渲染本段；中心保留 GitHub / COS 探测。
 [packages]
+{{#if hub_source_enabled}}
+[packages.hub]
+base_url = "{{hub_source_base_url}}"
+{{#if hub_source_ca_file}}ca_file = "{{hub_source_ca_file}}"
+{{/if}}{{#if hub_source_insecure_tls}}insecure_skip_tls_verify = true
+{{/if}}token = "${SEC_HUB_SOURCE_TOKEN}"
+{{/if}}
 
 [[packages.sources]]
 component = "wist-agentd"

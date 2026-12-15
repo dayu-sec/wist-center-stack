@@ -247,6 +247,10 @@ center_db_password: <center_app 的 PG 密码>        # 不能是纯数字
 # 外部 Git 只读凭据（Git Proxy 用；供 Gateway 拉取仓库）
 wp_git_pub_user: <读账号>
 wp_git_pub_token: <读 token>
+
+# 可选：Hub 软件源令牌（HUB_SOURCE_ENABLED=true 时必需；wcr_…，
+# 开放面需 download 角色 + resources.components；base_url 取 Hub 接口清单页的只读调用基地址）
+hub_source_token: <wcr_…>
 ```
 
 Git Proxy 把 `wp_git_pub_*` 注入 `WP_GIT_AUTH_HEADER`（默认 `Authorization: Basic ...`）写进

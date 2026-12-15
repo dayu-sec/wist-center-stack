@@ -17,6 +17,14 @@ system:
   value: https://host.docker.internal:8088
 - name: EVIDENCE_CA_FILE
   value: /wist-center/ca/evidence-ca.pem
+- name: HUB_SOURCE_ENABLED
+  value: 'false'
+- name: HUB_SOURCE_BASE_URL
+  value: ''
+- name: HUB_SOURCE_CA_FILE
+  value: ''
+- name: HUB_SOURCE_INSECURE_TLS
+  value: 'false'
 - name: VM_IMAGE_TAG
   value: v1.154.0
 - name: GIT_PROXY_IMAGE_TAG

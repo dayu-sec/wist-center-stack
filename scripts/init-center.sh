@@ -68,6 +68,11 @@ CREDENTIALS_REQUIRE_SIGNATURE="${CREDENTIALS_REQUIRE_SIGNATURE:-true}"
 EVIDENCE_ENABLED="${EVIDENCE_ENABLED:-false}"
 FIELD_API_URL="${FIELD_API_URL:-}"
 EVIDENCE_CA_FILE="${EVIDENCE_CA_FILE:-}"
+# Hub 软件源（`[packages.hub]`）：开开关时必须同时有地址与密钥文件里的 hub_source_token。
+HUB_SOURCE_ENABLED="${HUB_SOURCE_ENABLED:-false}"
+HUB_SOURCE_BASE_URL="${HUB_SOURCE_BASE_URL:-}"
+HUB_SOURCE_CA_FILE="${HUB_SOURCE_CA_FILE:-}"
+HUB_SOURCE_INSECURE_TLS="${HUB_SOURCE_INSECURE_TLS:-false}"
 case "${EVIDENCE_ENABLED}" in
   true|false) ;;
   *)
@@ -75,6 +80,28 @@ case "${EVIDENCE_ENABLED}" in
     exit 1
     ;;
 esac
+case "${HUB_SOURCE_ENABLED}" in
+  true|false) ;;
+  *)
+    echo "错误：HUB_SOURCE_ENABLED 只能是 'true' 或 'false'（当前：'${HUB_SOURCE_ENABLED}'）" >&2
+    exit 1
+    ;;
+esac
+case "${HUB_SOURCE_INSECURE_TLS}" in
+  true|false) ;;
+  *)
+    echo "错误：HUB_SOURCE_INSECURE_TLS 只能是 'true' 或 'false'（当前：'${HUB_SOURCE_INSECURE_TLS}'）" >&2
+    exit 1
+    ;;
+esac
+if [[ "${HUB_SOURCE_ENABLED}" == "true" && "${HUB_SOURCE_INSECURE_TLS}" == "true" && -n "${HUB_SOURCE_CA_FILE}" ]]; then
+  echo "错误：HUB_SOURCE_CA_FILE 与 HUB_SOURCE_INSECURE_TLS 互斥，只能选一个" >&2
+  exit 1
+fi
+if [[ "${HUB_SOURCE_ENABLED}" == "true" && -z "${HUB_SOURCE_BASE_URL}" ]]; then
+  echo "错误：HUB_SOURCE_ENABLED=true 但 HUB_SOURCE_BASE_URL 为空（Hub 开放面基址 / 控制台入口）" >&2
+  exit 1
+fi
 if [[ "${EVIDENCE_ENABLED}" == "true" && -z "${FIELD_API_URL}" ]]; then
   echo "错误：EVIDENCE_ENABLED=true 但 FIELD_API_URL 为空（计算区对外地址）" >&2
   exit 1
@@ -99,9 +126,9 @@ else
   echo "  · 未配置 Git 仓库（WP_RULES_REPO_URL / WP_INFRA_REPO_URL）：wparse_release 关闭（发布页无 ④/⑤）" >&2
 fi
 # 这些 URL 会原样写进 value.json；含引号 / 反斜杠 / 换行会破坏 JSON，提前拒掉。
-case "${WP_RULES_REPO_URL}${WP_INFRA_REPO_URL}${GATEWAY_PRJ_TPL_REPO}" in
+case "${WP_RULES_REPO_URL}${WP_INFRA_REPO_URL}${GATEWAY_PRJ_TPL_REPO}${HUB_SOURCE_BASE_URL}${HUB_SOURCE_CA_FILE}" in
   *'"'* | *'\'* | *$'\n'* | *$'\r'*)
-    echo "错误：WP_RULES_REPO_URL / WP_INFRA_REPO_URL / GATEWAY_PRJ_TPL_REPO 含 JSON 非法字符（引号 / 反斜杠 / 换行）" >&2
+    echo "错误：WP_RULES_REPO_URL / WP_INFRA_REPO_URL / GATEWAY_PRJ_TPL_REPO / HUB_SOURCE_BASE_URL / HUB_SOURCE_CA_FILE 含 JSON 非法字符（引号 / 反斜杠 / 换行）" >&2
     exit 1
     ;;
 esac
@@ -111,6 +138,14 @@ if [[ "${WPARSE_RELEASE_ENABLED}" == "true" ]]; then
   WP_GIT_PUB_TOKEN_CHECK="$(sec_get_optional "${STACK_ROOT}" wp_git_pub_token)"
   if [[ -z "${WP_GIT_PUB_TOKEN_CHECK}" ]]; then
     echo "错误：wparse_release 已启用，但 .wist/sec-value.yml 缺少 wp_git_pub_token（CNB 需 repo-release:r）" >&2
+    exit 1
+  fi
+fi
+# 已启用 Hub 软件源时必须能解析 `${SEC_HUB_SOURCE_TOKEN}`：缺失会让中心启动时才报未解析变量。
+if [[ "${HUB_SOURCE_ENABLED}" == "true" ]]; then
+  HUB_SOURCE_TOKEN_CHECK="$(sec_get_optional "${STACK_ROOT}" hub_source_token)"
+  if [[ -z "${HUB_SOURCE_TOKEN_CHECK}" ]]; then
+    echo "错误：HUB_SOURCE_ENABLED=true，但 .wist/sec-value.yml 缺少 hub_source_token（Hub 调用令牌 wcr_…）" >&2
     exit 1
   fi
 fi
@@ -317,7 +352,11 @@ cat >"${tmp}" <<EOF
   "credentials_require_signature": ${CREDENTIALS_REQUIRE_SIGNATURE},
   "evidence_enabled": ${EVIDENCE_ENABLED},
   "field_api_url": "${FIELD_API_URL}",
-  "evidence_ca_file": "${EVIDENCE_CA_FILE}"
+  "evidence_ca_file": "${EVIDENCE_CA_FILE}",
+  "hub_source_enabled": ${HUB_SOURCE_ENABLED},
+  "hub_source_base_url": "${HUB_SOURCE_BASE_URL}",
+  "hub_source_ca_file": "${HUB_SOURCE_CA_FILE}",
+  "hub_source_insecure_tls": ${HUB_SOURCE_INSECURE_TLS}
 }
 EOF
 # value.json 里有 DB 应用账号的口令（database_url），不能对其他用户可读：
