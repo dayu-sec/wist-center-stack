@@ -3,6 +3,23 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.16.0-alpha] - 2026-12-16
+
+### 新增
+
+- 变量 `HUB_SOURCE_ENABLED` / `HUB_SOURCE_BASE_URL`：开启后在 `wist-center.toml` 渲染
+  `[packages.hub]`，安装包录入的最新版本探测优先走 Hub 开放面 API，失败回退 GitHub / COS。
+  token 来自 `.wist/sec-value.yml` 的 `hub_source_token`（`${SEC_HUB_SOURCE_TOKEN}`），
+  `init-center.sh` 在开启时校验令牌已配。
+
+### 变更
+
+- `CENTER_IMAGE_TAG` → `v0.45.0-alpha`、`CENTER_WEB_IMAGE_TAG` → `v0.36.0-alpha`：
+  安装包录入支持 wist-hub 来源与 target 选择，wist-agentd 支持 Windows 四平台制品。
+- `sys/merged_vars.yml` 同新变量与新 tag 同步。
+- `sys/configs/web/nginx.conf.tpl` 给 `index.html`（含 `/` 与 SPA 回退）加 `Cache-Control: no-cache`，
+  避免升级后浏览器继续加载旧前端 bundle。
+
 ## [0.15.0-alpha] - 2026-12-14
 
 ### 新增
