@@ -3,6 +3,13 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.16.1-alpha] - 2026-12-16
+
+### 变更
+
+- `CENTER_IMAGE_TAG` → `v0.46.0-alpha`：调查下发支持 `on_busy` 排队，并透出配额、重试时间、
+  在飞命令与每台 Agent 的调查运行态；`sys/merged_vars.yml` 同步。
+
 ## [0.16.0-alpha] - 2026-12-16
 
 ### 新增
