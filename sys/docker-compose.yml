@@ -177,12 +177,15 @@ services:
       # 面分离：
       #   3100 = 网关面（**公网**，`/api/v1/gateway/**` + `/api/v1/version`，mTLS）
       #   3102 = 管理面（**内网**，`/api/v1/admin/**` + `/api/v1/version`；浏览器经 web 反代）
+      #   3105 = 平台服务面（**内网**，`/api/v1/open/atlas/**` + `/api/v1/version`）
       #   3101 = 设备面 wparse-proxy（内网；同栈走 docker 网络，宿主端口仅供排障）
       - "${CENTER_API_BIND_IP}:${CENTER_API_HOST_PORT}:3100"
       # 3104 = 开放面（**第三方**，`/api/v1/open/**`；独立 listener，不校客户端证书）。
       # 默认 CENTER_OPEN_ADDR 为空 → 没有 listener，这个映射只是空闲；启用才真正对外。
       - "${CENTER_OPEN_BIND_IP}:${CENTER_OPEN_HOST_PORT}:3104"
       - "${CENTER_ADMIN_BIND_IP}:${CENTER_ADMIN_HOST_PORT}:3102"
+      # 3105 = 平台服务面（**内网**，`/api/v1/open/atlas/**` + `/api/v1/version`；独立 listener）。
+      - "${CENTER_INTERNAL_BIND_IP}:${CENTER_INTERNAL_HOST_PORT}:3105"
       - "${WPARSE_PROXY_BIND_IP}:${WPARSE_PROXY_HOST_PORT}:3101"
       # 3103 = 程序访问凭据（wist-cred 验证方；mTLS，内网）。默认只绑回环：
       # 同机部署时 cred 用 host.docker.internal / 宿主内网 IP 推过来。

@@ -36,9 +36,9 @@ system:
   #   CENTER_IMAGE_TAG       wist-center 的 release tag
   #   CENTER_WEB_IMAGE_TAG   wist-center-web 的 release tag
   - name: CENTER_IMAGE_TAG
-    value: v0.46.0-alpha
+    value: v0.47.0-alpha
   - name: CENTER_WEB_IMAGE_TAG
-    value: v0.36.0-alpha
+    value: v0.37.0-alpha
   # ── 调查报告读口（证据库经计算区 BFF）─────────────────────────────────────
   # 中心**不直连证据服务**（它的读监听只在计算区 compose 网络内），而是调计算区的
   # 对外入口（field 栈 web → field-api）：`GET {FIELD_API_URL}/api/evidence/{cmd_id}`。
@@ -125,6 +125,12 @@ system:
     value: 127.0.0.1
   - name: CENTER_ADMIN_HOST_PORT
     value: 3102
+  # 平台服务面：**独立内网 listener**（只挂 `/api/v1/open/atlas/**` + `/api/v1/version`）。
+  # 面向 Atlas 等平台内部服务；默认只绑回环，内网开放时改 CENTER_INTERNAL_BIND_IP。
+  - name: CENTER_INTERNAL_BIND_IP
+    value: 127.0.0.1
+  - name: CENTER_INTERNAL_HOST_PORT
+    value: 3105
   # 开放面（第三方调查 API）：独立 listener，只挂 `/api/v1/open/**`。
   #   · **默认关闭**（`CENTER_OPEN_ADDR` 为空 = 不起 listener）。
   #     开放面**依赖程序访问凭据**（`[credentials].enabled = true`）：配了地址但没凭据，

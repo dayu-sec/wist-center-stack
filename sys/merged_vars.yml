@@ -8,9 +8,9 @@ system:
 - name: GIT_PROXY_REGISTRY
   value: docker.io/library
 - name: CENTER_IMAGE_TAG
-  value: v0.46.0-alpha
+  value: v0.47.0-alpha
 - name: CENTER_WEB_IMAGE_TAG
-  value: v0.36.0-alpha
+  value: v0.37.0-alpha
 - name: EVIDENCE_ENABLED
   value: 'false'
 - name: FIELD_API_URL
@@ -43,6 +43,10 @@ system:
   value: 127.0.0.1
 - name: CENTER_ADMIN_HOST_PORT
   value: 3102
+- name: CENTER_INTERNAL_BIND_IP
+  value: 127.0.0.1
+- name: CENTER_INTERNAL_HOST_PORT
+  value: 3105
 - name: CENTER_OPEN_BIND_IP
   value: 127.0.0.1
 - name: CENTER_OPEN_HOST_PORT

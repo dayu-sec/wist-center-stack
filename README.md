@@ -4,14 +4,11 @@
 
 本仓**只做编排**：两个组件的镜像制品来自各自 release 流水线，这里引用它们并负责把它们连起来跑。
 
-## 两种运行方式
+## 运行方式
 
 - **发布态**：Docker 编排（gops 系统，`kind: docker-compose`），`gops run start` 拉起整个栈 ——
   变量定义与本地化见「发布态」。
-- **开发态**：不依赖镜像，直接跑本地编译的二进制 + vite dev（`dev/`）。
-
-两者共用**同一份** `sys/docker-compose.yml`（发布态整栈，开发态只取其 `postgres` / `victoria-metrics`
-两个依赖服务），避免两处漂移。
+- **开发调试**：不重建镜像；宿主侧编译后把产物替换进运行中的容器（见 `wist-stack-layout` skill §9）。
 
 ## 组件
 
@@ -35,8 +32,7 @@
 > 改**产品默认**改 `sys/setting/vars.yml`，改**本环境用什么**改 ops-prj 的
 > `values/<系统名>/sys_value.yml`（推荐；本仓不再跟踪 `values/`）。
 >
-> **上游镜像**：`nginx` 不在 TCR 里（`postgres` / `victoria-metrics` 同样来自上游）；
-> 发布前用 `./dev/push-images.sh --dry-run` 检查、需要时实推（脚本会自动从 compose 取镜像）。
+> **上游镜像**：`nginx` / `postgres` / `victoria-metrics` 来自上游；TCR 缺所需 tag 时换已在 TCR 的等价 tag 或调整镜像源变量。
 >
 > **TLS + 两个域名、两个面**：`web` nginx 在容器内 **443** 上终止 TLS（证书 = 站点身份
 > `identity/center/control-center-server.{crt,key}`，由站点 CA 签，SAN 覆盖 `WEB_WGC_DOMAIN` /
@@ -91,12 +87,10 @@ wist-center-stack/
     init-center-pub.sh      # 现场态**值**（CENTER_PUBLIC_URL）→ identity/center/.env（按缺补齐）
     init-web-conf.sh        # 前端站点配置的渲染值（幂等；域名取 WEB_WGC_DOMAIN）
     init-git-proxy-conf.sh  # Git Proxy 渲染值（路径白名单 / 上游读凭据 / 客户端证书策略）
-    check-stack.sh          # 栈级配置检查薄壳（选本机 triple 的预编译件；开发态回落 cargo run）
+    check-stack.sh          # 栈级配置检查薄壳（选本机 triple 的预编译件；缺失时回落 cargo run）
     db-init.sh              # 一次性：创建 center_app 角色与库，收紧 CONNECT
   tools/stackcheck/          # 本栈 profile + TLS 策略（通用引擎在 wist-stack-tools/stackcheck-core）
-  dev/                      # 开发态：本地二进制 + vite（单一入口 svc.sh）
-    svc.sh                  # 统一入口：start / stop / restart / status / token（组件 deps|center|web）
-    lib.sh                  # 公共函数（svc.sh source 它）
+  dev/                      # 开发辅助：lint / 镜像推送 / e2e / 回归测试
   .github/workflows/release.yml     # 打包发布（见「制品包」）
   .run.gxl / _gal/                  # gx 工作区（版本 / 标签流程）
   version.txt
@@ -104,7 +98,6 @@ wist-center-stack/
 ```
 
 > **数据目录**：
-> - 开发态的本地 JSON store 落在 `wist-center-stack/.run/`（已 gitignore；可随手清）。
 > - **站点身份 + 现场态统一落 `<栈根>/identity/`**（dev/prod 共用）：
 >   `center/` 下是中心 CA / 服务器证书 / 私钥 + `wist-center-pub.toml` 声明 + `.env` 值。整体作**对外契约**
 >   （`sys-prj.yml` 的 `contract: - identity`），不随资源树被升级覆盖；compose 只读挂载其中需要的文件。
@@ -112,7 +105,7 @@ wist-center-stack/
 >   **备份走 `gops prj contract export`**（产物在 `ops-prj.yml: contract.target`）：`gops prj backup`
 >   **只收 `sys-prj.yml: backup` 表里的 `configs/` + `.wist/`，不含 `identity/`** —— 两者是两条
 >   互不合并的通路。归档含私钥，请收紧权限并离机保存。
-> - **制品镜像统一落 `<栈根>/artifacts/`**（开发态与发布态同一个位置；发布态由 compose 挂到容器
+> - **制品镜像统一落 `<栈根>/artifacts/`**（由 compose 挂到容器
 >   `/wist-center/artifacts`）—— 它是发布时下载/镜像下来的安装包，属数据、不属配置，故与 `configs/`
 >   分开（便于单独备份；哪些进 `gops prj backup` 见 `sys-prj.yml` 的 `backup:` 表）。
 > - 发布态配置落挂载卷 `configs/center/`（`state/` 存 JSON store；用 PostgreSQL 时不用）。
@@ -456,6 +449,7 @@ GET  /api/v1/open/openapi.json        公开，无需令牌
 
 | 变量 | 默认 | 作用 |
 |---|---|---|
+| `CENTER_INTERNAL_BIND_IP` / `CENTER_INTERNAL_HOST_PORT` | `127.0.0.1` / `3105` | 平台服务面（`/api/v1/open/atlas/**`）宿主侧端口映射 |
 | `CENTER_OPEN_ADDR` | `''` | **总开关**：容器内监听地址（如 `0.0.0.0:3104`），空 = 不开面 |
 | `CENTER_OPEN_BIND_IP` / `CENTER_OPEN_HOST_PORT` | `127.0.0.1` / `3104` | 宿主侧端口映射 |
 | `CENTER_OPEN_DOMAIN` | `''` | 开放面域名；**留空 = 沿用网关面域名**（`API_WGC_DOMAIN`，再留空 = `api.<WEB_WGC_DOMAIN>`） |
@@ -611,7 +605,7 @@ STACKCHECK_OFFLINE=1 ./scripts/check-stack.sh   # 离线站点：跳过镜像可
 > 不该因此拦下升级。阻断类只放「会让本次部署直接坏掉」的项。
 
 发布包里带三平台预编译件（`bin/<triple>/wist-stackcheck`），`scripts/check-stack.sh` 按本机 triple 选；
-开发态没有预编译件时自动回落 `cargo run`；**找不到可执行件直接退出 2**（静默跳过等于检查没做）。
+本机没有预编译件时自动回落 `cargo run`；**找不到可执行件直接退出 2**（静默跳过等于检查没做）。
 
 **通用引擎在公共仓 [`wist-stack-tools`](https://github.com/dayu-sec/wist-stack-tools) 的
 `stackcheck-core`**：已发布为 crates.io 的 `wist-stackcheck-core`；本仓只保留
@@ -701,63 +695,6 @@ Center 仍保留三项与规则发布相关、且**与 WarpStation 解耦**的�
 Gateway 侧要支持「从 Center 拉取规则」，仍需开启 `admin_api`（TLS）与 `project_remote`、
 并用中心 CA 校验 Git Proxy 的服务器证书；字段见 `wist-gateway-stack` 的
 `data-plane/conf/wparse.toml`。
-
-## 开发态（本地二进制）
-
-```bash
-# 起全套（deps + proxy + center + web）：
-./dev/svc.sh start
-
-# 只起/另起某组件（deps | proxy | center | web），可组合：
-./dev/svc.sh start center         # 只起后端
-./dev/svc.sh start web            # 只起前端
-./dev/svc.sh start deps           # 第三方依赖：PostgreSQL 55432 + VictoriaMetrics 28429
-./dev/svc.sh start proxy          # Git Proxy 18082（发布 wparse-rules / wparse-infra 必需）
-./dev/svc.sh start all            # = start（全部组件）
-
-# 看状态 / 停止 / 取管理 token：
-./dev/svc.sh status
-./dev/svc.sh stop                 # 停全部（也可 ./dev/svc.sh stop web）
-./dev/svc.sh token
-
-# 重启（停 → 起）：改了配置/代码要生效时用
-./dev/svc.sh restart center       # 只重启中心（也可 restart web、restart 全量）
-
-# 跳过 cargo build / 只看计划不执行：
-./dev/svc.sh start center --no-build
-./dev/svc.sh restart center --dry-run
-```
-
-起完后：
-
-- 管理页面 `http://127.0.0.1:5173`（vite dev，`/api` 反代到中心 `https://127.0.0.1:3100`）
-- 中心 API `https://127.0.0.1:3100`（dev **默认 TLS**：用**共享站点 CA**签的本地叶证书；`WIST_CENTER_TLS=0` 可关成明文 HTTP）
-- **管理 token**：首次启动生成在中心配置文件里（`<栈>/dev/configs/center/wist-center.toml`），之后每次启动
-  复用同一份并打印 —— 不再每次变。填入管理页面即可开启 5s 轮询刷新
-- 日志：`/tmp/wist-center.log`、`/tmp/wist-center-web.log`
-
-开发态用 `wist-center init-config` 生成 `<栈>/dev/configs/center/wist-center.toml`（随机 admin token /
-hmac secret）；发布态不用它，改走上面的 gops 密钥。dev 的**站点身份**（CA 信任根 + CA-G）与发布态**共用**
-`identity/center/`（dev 只用共享 CA 签**自己的**叶证书，落 `dev/configs/center/tls/`）—— 同一站、同一信任根；
-配置/运行态落**栈内** `dev/configs/center/`（不再用 `~/.wist-center/`）。
-
-> **接入本机网关**：把本机网关栈接到这个中心，在网关页「链接上级」提交接入链接即可 —— gwlinkd
-> （网关**宿主侧**常驻、随网关走）归 `wist-gateway-stack` 仓，由那边 `./dev/svc.sh start` 带起。
-
-> **发布规则 / 配置必须起 `proxy`**：dev 的中心只负责**读 tag**（直连 CNB），真正把规则拉下来的是
-> 网关里的 `wparse`，它走 `project_remote` 从 Git Proxy（`:18082`）拉 `wp-rules` / `wp-infra`。
-> 不起 Git Proxy 时发布会在网关侧失败：`wparse 上游返回 500` / `Info: fetch remote tags failed`。
-> Git Proxy 直接用发布态渲染好的 `configs/git-proxy/nginx.conf` + `identity/center/control-center-server.{crt,key}`，
-> 缺这两份就先在发布态 `gops sys localize`（证书缺还要跑 `scripts/gen-center-ca.sh`）。
-
-`deps` / `proxy` 刻意**复用发布态的容器**：两栈目录同名（`wist-center-stack`），compose 项目名相同，
-所以 dev 与发布态共用 postgres / victoria-metrics / git-proxy 的容器与数据卷（省一套实例，但**清库即两边都清**）。
-
-前端如果没有装依赖，先执行一次：
-
-```bash
-(cd ../wist-center-web && npm install)
-```
 
 ## 制品包（发布）
 

@@ -25,6 +25,10 @@ listen_addr = "0.0.0.0:3100"
 #   · 两侧路由**互斥** —— 管理面永远不在公网 listener 上，即使 admin token 泄露也打不到。
 # 删掉本项 = 回退到旧行为（两者共用 `listen_addr`）。
 admin_addr = "0.0.0.0:3102"
+# 平台服务面**独立内网 listener**（容器内 3105，宿主默认只绑回环）：
+#   · 只挂 `/api/v1/open/atlas/**` + `/api/v1/version`（Atlas 等平台内部服务调用）；
+#   · 与网关面 / 管理面 / 开放面均互斥，未配则不起该面。
+internal_addr = "0.0.0.0:3105"
 # 中心对外地址（public_url）**不在这里**：它是**站点现场事实**（现场态），声明写在栈根
 # `identity/center/wist-center-pub.toml`（只写 `${VAR}`、由 **tpl 渲染**，可随版本重渲），
 # 值在同目录 `.env`（scripts/init-center-pub.sh 按缺补齐，取 **API_WGC_DOMAIN**，**永不重渲**）；
