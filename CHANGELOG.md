@@ -3,6 +3,22 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.17.0-alpha] - 2026-12-17
+
+### 新增
+
+- 平台服务面独立内网 listener：新增 `CENTER_INTERNAL_BIND_IP` / `CENTER_INTERNAL_HOST_PORT`
+  （默认 `127.0.0.1:3105`）、compose 端口映射，以及 `wist-center.toml.tpl` 中的
+  `internal_addr = "0.0.0.0:3105"`；`schema.yml` 与 stackcheck 同步。
+
+### 变更
+
+- `CENTER_IMAGE_TAG` → `v0.47.0-alpha`：平台服务面、Atlas 数据快照接收与读回、公开 AI 接口文档。
+- `CENTER_WEB_IMAGE_TAG` → `v0.37.0-alpha`：接口可用性页分组布局与 AI 阅读入口。
+- 移除栈内本地开发脚本 `dev/svc.sh` / `dev/lib.sh` / `dev/push-images.sh` 及 `sys-prj.yml`
+  中对应 dev 态忽略项（本地调试按文档流程热替换）。
+- `sys/merged_vars.yml` 同步新变量与镜像 tag。
+
 ## [0.16.1-alpha] - 2026-12-16
 
 ### 变更
