@@ -3,6 +3,16 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.18.0-alpha] - 2026-12-18
+
+### 变更
+
+- `CENTER_IMAGE_TAG` `v0.48.1-alpha` → **`v0.49.0-alpha`**：接口说明自检与平台服务面探活增强
+  （TLS 信任站点 CA、Atlas 快照自检），并修复知识库包 `.sig` 镜像无法处理预签名 URL 的问题。
+- `CENTER_WEB_IMAGE_TAG` `v0.37.0-alpha` → **`v0.38.0-alpha`**：发布页按组件分入口、
+  版本选择改为通道页签、接口说明与制品页文案收敛。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.17.1-alpha] - 2026-12-17
 
 ### 变更
