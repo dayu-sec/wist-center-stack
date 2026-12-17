@@ -3,6 +3,18 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.17.1-alpha] - 2026-12-17
+
+### 变更
+
+- `CENTER_IMAGE_TAG` → `v0.48.1-alpha`：平台服务路由随原 OPEN listener（`CENTER_OPEN_ADDR`
+  端口 3104）暴露；不再新增 3105 平台服务端口。
+- 从模板与编排中移除 3105 附加端口：去掉 `wist-center.toml.tpl` 的 `internal_addr`、
+  `CENTER_INTERNAL_BIND_IP` / `CENTER_INTERNAL_HOST_PORT` 变量、compose 映射、
+  `schema.yml` 与 stackcheck 对应项；`sys/merged_vars.yml` 同步移除。
+- 平台服务路由（`/api/v1/open/atlas/**`）继续走原开放面端口；`CENTER_WEB_IMAGE_TAG`
+  保持 `v0.37.0-alpha`。
+
 ## [0.17.0-alpha] - 2026-12-17
 
 ### 新增
