@@ -94,7 +94,7 @@ tls:
 faces:
   - { label: 网关面, bind: CENTER_API_BIND_IP, port: CENTER_API_HOST_PORT }
   - { label: 管理面, bind: CENTER_ADMIN_BIND_IP, port: CENTER_ADMIN_HOST_PORT }
-  - { label: 平台服务面, bind: CENTER_INTERNAL_BIND_IP, port: CENTER_INTERNAL_HOST_PORT }
+
   - { label: 开放面, bind: CENTER_OPEN_BIND_IP, port: CENTER_OPEN_HOST_PORT }
   - { label: 凭据面, bind: CREDENTIALS_BIND_IP, port: CREDENTIALS_HOST_PORT }
   - { label: Web, bind: WEB_BIND_IP, port: WEB_HOST_PORT }

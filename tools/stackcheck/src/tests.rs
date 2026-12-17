@@ -97,10 +97,7 @@
   value: '3102'
 - name: CENTER_ADMIN_BIND_IP
   value: 127.0.0.1
-- name: CENTER_INTERNAL_HOST_PORT
-  value: '3105'
-- name: CENTER_INTERNAL_BIND_IP
-  value: 127.0.0.1
+
 - name: CENTER_OPEN_HOST_PORT
   value: '3104'
 - name: CENTER_OPEN_BIND_IP

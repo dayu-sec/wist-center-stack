@@ -449,7 +449,7 @@ GET  /api/v1/open/openapi.json        公开，无需令牌
 
 | 变量 | 默认 | 作用 |
 |---|---|---|
-| `CENTER_INTERNAL_BIND_IP` / `CENTER_INTERNAL_HOST_PORT` | `127.0.0.1` / `3105` | 平台服务面（`/api/v1/open/atlas/**`）宿主侧端口映射 |
+
 | `CENTER_OPEN_ADDR` | `''` | **总开关**：容器内监听地址（如 `0.0.0.0:3104`），空 = 不开面 |
 | `CENTER_OPEN_BIND_IP` / `CENTER_OPEN_HOST_PORT` | `127.0.0.1` / `3104` | 宿主侧端口映射 |
 | `CENTER_OPEN_DOMAIN` | `''` | 开放面域名；**留空 = 沿用网关面域名**（`API_WGC_DOMAIN`，再留空 = `api.<WEB_WGC_DOMAIN>`） |
