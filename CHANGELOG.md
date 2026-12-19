@@ -3,6 +3,17 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.19.0-alpha] - 2026-12-19
+
+### 变更
+
+- `CENTER_IMAGE_TAG` `v0.49.0-alpha` → **`v0.50.0-alpha`**：调查收敛为 7 个
+  `EvidenceTable` 题面，新增自检 / 限时观测 / 事实抽取三条迁出通道入口
+  （中心铸号 → gwlinkd → 网关），开放面移除 `flow-watch` 题面；`logins` 参数
+  与跨题参数校验同步收紧。
+- `CENTER_WEB_IMAGE_TAG` 保持 `v0.38.0-alpha`。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.18.0-alpha] - 2026-12-18
 
 ### 变更
