@@ -3,6 +3,17 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.20.0-alpha] - 2026-12-20
+
+### 变更
+
+- `CENTER_IMAGE_TAG` `v0.50.0-alpha` → **`v0.51.0-alpha`**：采集数据清单透传/持久化
+  覆盖逐目标采集结果 `collection_targets`（D10），并删除旧 `collection_status` /
+  `collection_detail` 字段；依赖升级 `wist-control 0.27` / `wist-contracts 0.23`。
+- `CENTER_WEB_IMAGE_TAG` `v0.38.0-alpha` → **`v0.39.0-alpha`**：采集数据清单对齐
+  D10 新模型（逐目标结果归一化与去旧状态字段）。
+- `sys/merged_vars.yml` 由 `gops sys update` 重新生成。
+
 ## [0.19.0-alpha] - 2026-12-19
 
 ### 变更
