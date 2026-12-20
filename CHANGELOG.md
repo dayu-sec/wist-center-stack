@@ -3,6 +3,19 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.22.0-alpha] - 2026-12-20
+
+### 变更
+
+- 证书生成统一为 ECDSA P-384，并固化到 `wist-pki` CLI：
+  - `gen-center-ca.sh` / `ensure-center-server-cert.sh` / `init-center.sh` 的 CA、服务器叶证书与
+    网关客户端 CA 改由 `wist_pki ca/leaf ensure` 生成/刷新；已有 RSA CA 继续复用，换 SAN 只重签叶；
+  - 移除脚本内 openssl 生成与 SAN 判定逻辑；新增 `dev/tests/p384-identity.test.sh`。
+- 部署包内置 `wist-pki` 预编译件：`bin/<triple>/wist-pki`（`v0.2.1`，
+  `x86_64-unknown-linux-musl` / `aarch64-unknown-linux-musl` / `aarch64-apple-darwin`），
+  现场无需装 Rust / `cargo install`。
+- CI Scripts 回归测试改用下载的 `wist-pki` 资产（`WIST_PKI_BIN`）。
+
 ## [0.21.0-alpha] - 2026-12-20
 
 ### 变更
