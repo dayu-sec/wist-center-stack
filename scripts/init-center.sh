@@ -169,7 +169,7 @@ if [[ "${CREDENTIALS_ENABLED}" == "true" ]]; then
 错误：CREDENTIALS_ENABLED=true，但 ${IDENTITY_DIR}/cred/ 缺少：${missing_cred# }
 
 请先在 wist-cred 页面为认证系统「wist-center」生成一条接入命令，在中心主机上执行（--dir 指向本目录）：
-  curl -fsSLk '<接入命令>' | bash -s -- \\
+  curl -fsSLk '<接入命令>' | bash -s -- --insecure \\
     --dir '${IDENTITY_DIR}/cred' \\
     --host '<cred 推送时使用的名字>' \\
     --roles 'admin,api'
@@ -183,6 +183,10 @@ EOF
     exit 1
   fi
   note "凭据 listener 材料就绪：${IDENTITY_DIR}/cred/"
+  if [[ ! -f "${IDENTITY_DIR}/cred/issuer-root.pub" ]]; then
+    note "⚠ ${IDENTITY_DIR}/cred/issuer-root.pub 缺失：cred 打开 include_issuer_keys_in_bundle 后，带 keyset 的 bundle 会被拒"
+    note "  → 重新跑 cred 接入命令，或从 cred 导出 issuer-root.pub 后重跑 localize"
+  fi
 fi
 
 if [[ -z "${DOMAIN}" ]]; then

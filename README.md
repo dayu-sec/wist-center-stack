@@ -369,7 +369,7 @@ https://<wp-git>:18082/wp-infra
 2. 在中心主机执行（材料落到本栈身份目录，容器已把 `identity/center` 只读挂到 `/wist-center/ca`）：
 
    ```bash
-   curl -fsSLk '<cred 生成的一次性接入命令>' | bash -s -- \
+   curl -fsSLk '<cred 生成的一次性接入命令>' | bash -s -- --insecure \
      --dir ./identity/center/cred \
      --host 'center.internal' \
      --roles 'admin,api'

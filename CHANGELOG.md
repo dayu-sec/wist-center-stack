@@ -3,6 +3,17 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.21.0-alpha] - 2026-12-20
+
+### 变更
+
+- `CENTER_IMAGE_TAG` `v0.51.0-alpha` → **`v0.52.0-alpha`**：接入 wist-cred trust bundle / issuer keyset 与
+  P-384 校验（Ed25519 / ECDSA P-384 双格式、root 签名 keyset、trust bundle 落盘）；
+  `CENTER_WEB_IMAGE_TAG` 保持 `v0.39.0-alpha`。
+- `scripts/init-center.sh`：重新生成接入命令示例时带上 `--insecure`（首次自签入口），
+  并在 `identity/center/cred/issuer-root.pub` 缺失时提示重新接入/导出（开启 bundle 内嵌 keyset 后必需）。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.20.0-alpha] - 2026-12-20
 
 ### 变更
