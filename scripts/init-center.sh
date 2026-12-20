@@ -32,6 +32,7 @@ DOMAIN="${2:-${WEB_WGC_DOMAIN:-}}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STACK_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+. "${SCRIPT_DIR}/lib/wist-pki.sh"
 
 # 站点身份（dev/prod 共用）：控制中心 CA / 服务器证书 / 私钥放栈根 `identity/center/`，
 # **不进资源树**（configs/）、整体作对外契约（sys-prj.yml 的 `contract: - identity`）。
@@ -246,27 +247,11 @@ fi
 #   `failed to write /wist-center/ca/gateway-client-ca.tmp: Read-only file system` 崩溃重启
 #   （全新现场、以及从旧版本升上来但没搬过 CA-G 的现场，都会踩）。
 #   幂等：已存在即跳过 —— 换 CA-G = 已入网网关的客户端证书全部失效（须重入网），非缺失一律不碰。
-#   密钥用 EC P-256 / PKCS#8（与中心自身生成的一致）；证书自签、basicConstraints=CA:TRUE。
+#   密钥用 EC P-384 / PKCS#8（与中心自身生成的一致）；证书自签、basicConstraints=CA:TRUE。
 GW_CLIENT_CA_KEY="${IDENTITY_DIR}/gateway-client-ca.key.pem"
 GW_CLIENT_CA_CRT="${IDENTITY_DIR}/gateway-client-ca.pem"
-if [[ -f "${GW_CLIENT_CA_KEY}" && -f "${GW_CLIENT_CA_CRT}" ]]; then
-  note "网关客户端 CA 已存在，跳过生成：${GW_CLIENT_CA_CRT}"
-else
-  command -v openssl >/dev/null 2>&1 || { echo "错误：缺少 openssl，无法生成网关客户端 CA" >&2; exit 1; }
-  note "生成网关客户端 CA（CA-G）→ ${IDENTITY_DIR}"
-  GW_CLIENT_CA_CSR="${IDENTITY_DIR}/gateway-client-ca.csr"
-  GW_CLIENT_CA_EXT="${IDENTITY_DIR}/gateway-client-ca.ext"
-  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out "${GW_CLIENT_CA_KEY}"
-  openssl req -new -key "${GW_CLIENT_CA_KEY}" -subj "/CN=WarpInsight Gateway Client CA" -out "${GW_CLIENT_CA_CSR}"
-  cat > "${GW_CLIENT_CA_EXT}" <<EOF
-basicConstraints = critical,CA:TRUE
-keyUsage = critical,keyCertSign,cRLSign
-EOF
-  openssl x509 -req -in "${GW_CLIENT_CA_CSR}" -signkey "${GW_CLIENT_CA_KEY}" \
-    -days "${GW_CLIENT_CA_DAYS:-3650}" -sha256 -extfile "${GW_CLIENT_CA_EXT}" \
-    -out "${GW_CLIENT_CA_CRT}"
-  rm -f "${GW_CLIENT_CA_CSR}" "${GW_CLIENT_CA_EXT}"
-fi
+wist_pki ca ensure --cert "${GW_CLIENT_CA_CRT}" --key "${GW_CLIENT_CA_KEY}" \
+  --cn "WarpInsight Gateway Client CA" --days "${GW_CLIENT_CA_DAYS:-3650}"
 
 # 注：**现场态（站点事实 `public_url`）不在本脚本里** —— **声明** `${IDENTITY_DIR}/wist-center-pub.toml`
 #   （只写 `${VAR}`、可重渲）由 tpl 渲染；**值** `${IDENTITY_DIR}/.env` 由 scripts/init-center-pub.sh

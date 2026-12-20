@@ -40,6 +40,22 @@ jobs:
         os: [ubuntu-24.04, macos-15]
     steps:
       - uses: actions/checkout@v7
+      - name: Stage wist-pki CLI
+        env:
+          WIST_PKI_VERSION: "0.2.1"
+        run: |
+          set -eu
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64 | Linux-amd64) triple="x86_64-unknown-linux-musl" ;;
+            Linux-aarch64 | Linux-arm64) triple="aarch64-unknown-linux-musl" ;;
+            Darwin-arm64) triple="aarch64-apple-darwin" ;;
+            *) echo "::error::不支持的 runner 架构：$(uname -s)-$(uname -m)"; exit 1 ;;
+          esac
+          mkdir -p "bin/${triple}"
+          curl -fsSL "https://github.com/dayu-sec/wist-pki/releases/download/v${WIST_PKI_VERSION}/wist-pki-v${WIST_PKI_VERSION}-${triple}.tar.gz" \
+            | tar -xz -C "bin/${triple}"
+          chmod 755 "bin/${triple}/wist-pki"
+          echo "WIST_PKI_BIN=${PWD}/bin/${triple}/wist-pki" >> "${GITHUB_ENV}"
       - name: Run dev/tests
         run: |
           set -eu

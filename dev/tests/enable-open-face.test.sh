@@ -28,7 +28,7 @@ mk_stack() {
   cp "${SCRIPT}" "${root}/scripts/enable-open-face.sh"
   chmod +x "${root}/scripts/enable-open-face.sh"
 
-  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 \
     -nodes -keyout "${root}/identity/center/cred/server.key" \
     -out "${root}/identity/center/cred/server.crt" -days 1 \
     -subj "/CN=${san}" -addext "subjectAltName=DNS:${san}" >/dev/null 2>&1

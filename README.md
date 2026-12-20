@@ -361,7 +361,7 @@ https://<wp-git>:18082/wp-infra
 不进 PostgreSQL。服务器证书由 cred 的 **CA-S** 按 CSR 签出 —— **不是**网关面那张
 `control-center-server.*`。
 
-授权内容（角色 / 有效期 / 撤销状态）由 cred 用 **Ed25519 签名**；中心收到时验一次，从磁盘
+授权内容（角色 / 有效期 / 撤销状态）由 cred 用 **P-384 签名**（旧 Ed25519 只读兼容）；中心收到时验一次，从磁盘
 加载时再验一次，验不过的记录不会进内存表（启动日志会打印 `rejected on load` 条数）。
 签名公钥随接入包落 `identity/center/cred/issuer-signing.pub`。
 

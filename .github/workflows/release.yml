@@ -94,6 +94,20 @@ jobs:
           [ "${count}" -ge 3 ] || { echo "::error::stackcheck 只构建出 ${count} 个平台"; exit 1; }
           find stage -type f -exec ls -lh {} \;
 
+      # 中心需要接入 wist-cred；`wist-pki` 预编译件随包发，现场无需装 Rust。
+      - name: Stage wist-pki binaries
+        env:
+          WIST_PKI_VERSION: "0.2.1"
+        run: |
+          set -eu
+          for triple in x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple-darwin; do
+            mkdir -p "stage/bin/${triple}"
+            curl -fsSL "https://github.com/dayu-sec/wist-pki/releases/download/v${WIST_PKI_VERSION}/wist-pki-v${WIST_PKI_VERSION}-${triple}.tar.gz" \
+              | tar -xz -C "stage/bin/${triple}"
+            chmod 755 "stage/bin/${triple}/wist-pki"
+          done
+          find stage -type f -name wist-pki -exec ls -lh {} \;
+
       - name: Build tarball
         run: |
           set -eu
@@ -112,6 +126,8 @@ jobs:
           tar -tzf "${bundle}.tar.gz" | grep -E "sys/.*vars\.yml|sys/sys_model\.yml|sys/docker-compose\.yml"
           echo "包内检查器："
           tar -tzf "${bundle}.tar.gz" | grep -E '^bin/.*/wist-stackcheck$'
+          echo "包内 wist-pki："
+          tar -tzf "${bundle}.tar.gz" | grep -E '^bin/.*/wist-pki$'
           ls -lh "${bundle}.tar.gz"
 
       - uses: actions/upload-artifact@v7
