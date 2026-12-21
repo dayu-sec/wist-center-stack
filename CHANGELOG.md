@@ -3,6 +3,17 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.23.0-alpha] - 2026-12-21
+
+### 变更
+
+- `CENTER_IMAGE_TAG` `v0.52.0-alpha` → **`v0.53.0-alpha`**：中心向 cred 暴露信任证书配置
+  （`[[credentials.trust_anchors]]`，依赖 `wist-cred-peer 0.7`）；`CENTER_WEB_IMAGE_TAG` 保持 `v0.39.0-alpha`。
+- `wist-center.toml.tpl`：`[credentials]` 启用时渲染 `[[credentials.trust_anchors]]`
+  （`file = "/wist-center/ca/control-center.pem"`，hosts 留空由 cred 回落 `peer.host`），
+  cred 可直接主动拉取控制中心 CA，无需人工上传。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.22.0-alpha] - 2026-12-20
 
 ### 变更

@@ -209,6 +209,13 @@ admin_roles = ["admin"]
 {{#if credentials_require_signature}}require_signature = true
 {{else}}require_signature = false
 {{/if}}
+{{#if credentials_enabled}}
+# 向 cred 暴露的信任证书：cred 主动来拉取的证书公钥（控制中心 CA）。
+# 文件由 scripts/init-center.sh 维护（identity/center 只读挂到 /wist-center/ca）。
+# hosts 留空时由 cred 回落为该认证系统登记的 host。
+[[credentials.trust_anchors]]
+file = "/wist-center/ca/control-center.pem"
+{{/if}}
 
 # 调查报告读口：证据库经**计算区 BFF**（`wist-field-api`）。
 #
