@@ -3,6 +3,15 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.24.0-alpha] - 2026-12-22
+
+### 变更
+
+- `CENTER_WEB_IMAGE_TAG` `v0.39.0-alpha` → **`v0.40.0-alpha`**：管理前端调查面板对齐 7 个调查题面
+  （补 `logins`、按题参数、授权/能力门槛），数据清单采集展示对齐网关（状态文案、逐目标结果、
+  `missing_input` 归类）并优化详情页空间利用；`CENTER_IMAGE_TAG` 保持 `v0.53.0-alpha`。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.23.0-alpha] - 2026-12-21
 
 ### 变更
