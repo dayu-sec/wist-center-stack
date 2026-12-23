@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS gateways (
   credential_token_hash TEXT NOT NULL DEFAULT '',
   credential_status TEXT NOT NULL DEFAULT 'active',
   credential_expires_at TIMESTAMPTZ,
+  previous_credential_token_hash TEXT NOT NULL DEFAULT '',
+  previous_credential_valid_until TIMESTAMPTZ,
   link_token_hash TEXT NOT NULL DEFAULT '',
   link_token_expires_at TIMESTAMPTZ,
   version TEXT,
@@ -57,6 +59,19 @@ ALTER TABLE gateways ADD COLUMN IF NOT EXISTS gwlinkd_version TEXT;
 -- 状态/历史全留；只归档离线网关，重新上线（换证注册或重新上报 online）时自动清空。
 ALTER TABLE gateways ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
 
+-- 幂等补列（既有库）：隔离时刻 + 原因（NULL = 未隔离）。
+-- 隔离是**运维闸门**，与归档正交：归档是「从日常视图里收起来」，隔离是「别碰它」。
+-- 被隔离的网关，中心不再向它发起任何下发（发布计划 / 命令 / 全局策略），只读查询照常；
+-- 且**不**因为网关重新上线而自动解除 —— 隔离是人的决定，归档不是。
+ALTER TABLE gateways ADD COLUMN IF NOT EXISTS quarantined_at TIMESTAMPTZ;
+ALTER TABLE gateways ADD COLUMN IF NOT EXISTS quarantine_reason TEXT;
+
+-- 幂等补列（既有库）：轮换后用「上一份」证书的宽限期。
+-- 换证是「中心先生效、网关随后才用新证书」：宽限窗口内旧证书仍被接受，
+-- 避免客户端重建慢半拍就被打成 401（旧值 = 空串/NULL，即无宽限）。
+ALTER TABLE gateways ADD COLUMN IF NOT EXISTS previous_credential_token_hash TEXT NOT NULL DEFAULT '';
+ALTER TABLE gateways ADD COLUMN IF NOT EXISTS previous_credential_valid_until TIMESTAMPTZ;
+
 -- 网关-客户绑定（映射模型 GatewayCustomerBinding）：
 --   customer_id 是**权威值**；revision 在换绑时递增；applied_* 由网关状态上报回填。
 CREATE TABLE IF NOT EXISTS gateway_customer_bindings (
@@ -65,6 +80,9 @@ CREATE TABLE IF NOT EXISTS gateway_customer_bindings (
   status TEXT NOT NULL DEFAULT 'bound',
   bound_at TIMESTAMPTZ NOT NULL,
   revision BIGINT NOT NULL DEFAULT 1,
+  wp_ins_id BIGINT NOT NULL DEFAULT 100,
+  wp_ins_id_released_at TIMESTAMPTZ,
+  wp_ins_id_released_by TEXT,
   applied_revision BIGINT,
   applied_at TIMESTAMPTZ,
   reported_tenant_id TEXT,
@@ -73,6 +91,9 @@ CREATE TABLE IF NOT EXISTS gateway_customer_bindings (
 
 -- 幂等补列（既有库；老版本可能只建了前四列，甚至整张表都没建）。
 ALTER TABLE gateway_customer_bindings ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE gateway_customer_bindings ADD COLUMN IF NOT EXISTS wp_ins_id BIGINT NOT NULL DEFAULT 100;
+ALTER TABLE gateway_customer_bindings ADD COLUMN IF NOT EXISTS wp_ins_id_released_at TIMESTAMPTZ;
+ALTER TABLE gateway_customer_bindings ADD COLUMN IF NOT EXISTS wp_ins_id_released_by TEXT;
 ALTER TABLE gateway_customer_bindings ADD COLUMN IF NOT EXISTS applied_revision BIGINT;
 ALTER TABLE gateway_customer_bindings ADD COLUMN IF NOT EXISTS applied_at TIMESTAMPTZ;
 ALTER TABLE gateway_customer_bindings ADD COLUMN IF NOT EXISTS reported_tenant_id TEXT;
@@ -84,10 +105,12 @@ CREATE TABLE IF NOT EXISTS gateway_binding_audit (
   gateway_id TEXT NOT NULL,
   customer_id TEXT NOT NULL,
   previous_customer_id TEXT,
+  wp_ins_id BIGINT NOT NULL DEFAULT 100,
   revision BIGINT NOT NULL DEFAULT 1,
   requested_by TEXT NOT NULL DEFAULT '',
   at TIMESTAMPTZ NOT NULL
 );
+ALTER TABLE gateway_binding_audit ADD COLUMN IF NOT EXISTS wp_ins_id BIGINT NOT NULL DEFAULT 100;
 CREATE INDEX IF NOT EXISTS idx_binding_audit_gateway ON gateway_binding_audit (gateway_id);
 
 -- 网关注册 Token（映射模型 GatewayEnrollmentToken）：只存 hash，限量/状态/有效期，
@@ -119,9 +142,30 @@ CREATE TABLE IF NOT EXISTS agent_status (
   memory_bytes BIGINT,
   cpu_percent DOUBLE PRECISION,
   admin_latency_ms BIGINT,
-  last_seen_at TIMESTAMPTZ NOT NULL
+  last_seen_at TIMESTAMPTZ NOT NULL,
+  -- 机器身份（中心页“这是哪台机器”）：来自网关注册表的机器画像。
+  -- 旧版 gwlinkd 不报 → 保持 NULL，不写空串。
+  node_id TEXT,
+  hostname TEXT,
+  ip_addresses TEXT[],
+  -- 数据清单（采集授权 + 调查数据）：网关派生、gwlinkd 转报的整块 JSON。
+  -- 旧版生产者不报 → NULL（不是空对象：中心页据此区分「还没上报」与「确实没有数据」）。
+  data_manifest JSONB,
+  -- 调查任务状态（最近几条命令跑到哪了）；空数组不擦旧值（同 data_manifest 口径）。
+  investigations JSONB,
+  -- 调查运行态（在飞 + 队列容量/排队数 + 配额）；NULL = 旧生产者不报，不擦旧值。
+  investigation_runtime JSONB
 );
 CREATE INDEX IF NOT EXISTS idx_agent_status_gateway ON agent_status (gateway_id);
+
+-- 存量库补列：本文件由 `PgStore::connect` 在**每次启动**时整份执行（全部 `IF NOT EXISTS`
+-- 幂等），所以新加列只需上面 CREATE + 这里各一行，不需要单独的人工迁移。
+ALTER TABLE agent_status ADD COLUMN IF NOT EXISTS node_id TEXT;
+ALTER TABLE agent_status ADD COLUMN IF NOT EXISTS hostname TEXT;
+ALTER TABLE agent_status ADD COLUMN IF NOT EXISTS ip_addresses TEXT[];
+ALTER TABLE agent_status ADD COLUMN IF NOT EXISTS data_manifest JSONB;
+ALTER TABLE agent_status ADD COLUMN IF NOT EXISTS investigations JSONB;
+ALTER TABLE agent_status ADD COLUMN IF NOT EXISTS investigation_runtime JSONB;
 
 -- 网关生命周期转变历史（append-only 过程记录）。
 CREATE TABLE IF NOT EXISTS gateway_lifecycle_events (
@@ -150,6 +194,9 @@ ALTER TABLE release_records ADD COLUMN IF NOT EXISTS package_sha256 TEXT;
 
 -- 幂等补列（既有库）：目标平台（target-triple；部署栈类包为空）。
 ALTER TABLE release_records ADD COLUMN IF NOT EXISTS platform TEXT;
+
+-- 幂等补列（既有库）：包内 compat.json（升级兼容声明，发布时解析并落库）。
+ALTER TABLE release_records ADD COLUMN IF NOT EXISTS compat_json TEXT;
 
 -- 升级计划（payload 为 JSON，含多目标/网关范围/多步执行）。
 CREATE TABLE IF NOT EXISTS upgrade_plans (
@@ -236,3 +283,48 @@ CREATE TABLE IF NOT EXISTS gateway_wparse_tokens (
 );
 CREATE INDEX IF NOT EXISTS idx_gateway_wparse_tokens_hash
   ON gateway_wparse_tokens (token_sha256);
+
+-- 指令（Command）资源（center-open-api.md §6）：
+-- `commands` 是调用方语义层，`target_commands` 是逐目标投递层。
+-- 整条记录进 payload（与 upgrade_plans 同一写法），只把查询列单独落库。
+CREATE TABLE IF NOT EXISTS commands (
+  command_id TEXT PRIMARY KEY,
+  request_id TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL,
+  state TEXT NOT NULL,
+  payload JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_commands_state ON commands (state, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_commands_kind ON commands (kind, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS target_commands (
+  target_command_id TEXT PRIMARY KEY,
+  command_id TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  payload JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_target_commands_command
+  ON target_commands (command_id, target_id);
+CREATE INDEX IF NOT EXISTS idx_target_commands_target
+  ON target_commands (target_id);
+
+-- 网关代理队列：管理面入队 → gwlinkd 长轮询租出 → 回填结果。
+-- 放库里而不是进程内存，center 多实例 / 滚动发布时也能共享同一条请求；
+-- 过期行由入队事务按 created_at 清理（TTL 60s > 管理面等待 30s）。
+CREATE TABLE IF NOT EXISTS gateway_proxy_requests (
+  request_id TEXT PRIMARY KEY,
+  gateway_id TEXT NOT NULL,
+  payload JSONB NOT NULL,
+  bytes BIGINT NOT NULL DEFAULT 0,
+  leased_at TIMESTAMPTZ,
+  response JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_gateway_proxy_requests_pending
+  ON gateway_proxy_requests (gateway_id, created_at)
+  WHERE leased_at IS NULL AND response IS NULL;
+CREATE INDEX IF NOT EXISTS idx_gateway_proxy_requests_created
+  ON gateway_proxy_requests (created_at);

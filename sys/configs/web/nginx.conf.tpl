@@ -22,6 +22,9 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # Docker 内嵌 DNS：gateway-web 容器重建/换 IP 时不必重启本容器（变量式 proxy_pass）。
+    resolver 127.0.0.11 valid=3s ipv6=off;
+
     # 静态资源 + SPA 深链回退：找不到实体文件就交给前端路由（index.html）。
     location / {
         try_files $uri $uri/ /index.html;
@@ -36,6 +39,22 @@ server {
 
     location = /index.html {
         add_header Cache-Control "no-cache";
+    }
+
+    # 网关控制台（gateway-web 静态产物）挂载在 `/gateways/<id>/console/`：
+    # 剥掉前缀后转给 gateway-web 容器（容器内 HTTP 80）。前端按 URL 自动推导 basePath 与中心代理前缀，
+    # 与 center-web 同源（同一个会话里读 center admin token）。
+    location ~ ^/gateways/[^/]+/console/(.*)$ {
+        set $console_upstream gateway-web;
+        proxy_pass http://$console_upstream:80/$1$is_args$args;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+    location ~ ^/gateways/[^/]+/console$ {
+        return 301 $uri/;
     }
 
     # /api 反代到中心的**管理面 listener（3102）**（**https**）。proxy_pass 不带 URI、也不 rewrite —— 原样透传 /api/...。

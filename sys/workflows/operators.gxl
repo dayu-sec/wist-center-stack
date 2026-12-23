@@ -11,7 +11,7 @@ mod operators {
     // 0) 确保运行期/身份目录存在（渲染目标落 configs/，站点身份落 identity/；Docker 会在 up 时
     //    自建缺失的挂载源，但那时属主是 root，所以我们先建、随后由 `gops sys perms` 归位）。
     //    拆挂后 configs/center **本身不再是挂载源**，但它仍必须由 localize 以部署账号创建。
-    gx.cmd ( "mkdir -p configs/center configs/web configs/git-proxy identity/center artifacts" );
+    gx.cmd ( "mkdir -p configs/center configs/web configs/gateway-web configs/git-proxy identity/center artifacts" );
     // ⓪' **现场变量判据（最早一刀）**：键名（拼错 / 旧名 / 已删变量）、必改项（还是仓库示例值）、
     //    跨变量关系（开开放面 ⇒ 凭据开 + 角色齐 + 材料齐；开凭据 ⇒ cert/key/client-ca）。
     //    为什么在最前：这些都不需要渲染产物，错了就不该继续写盘 —— 以前只能到 ⑦ 才发现，
@@ -63,6 +63,12 @@ mod operators {
       tpl  : "./sys/configs/web/nginx.conf.tpl",
       dst  : "./configs/web/nginx.conf",
       file : "./configs/web/nginx.value.json"
+    );
+    // 网关控制台静态站点配置（gateway-web 容器；无渲染值）。
+    gx.tpl (
+      tpl  : "./sys/configs/gateway-web/nginx.conf.tpl",
+      dst  : "./configs/gateway-web/nginx.conf",
+      data : "{}"
     );
     // ④ 宿主侧属主/权限对齐（Linux 专有；macOS/OrbStack 直接跳过）：
     //    center **固定以 999:999 运行**（compose 里显式钉死），而 Linux 的 bind 挂载**不改属主**

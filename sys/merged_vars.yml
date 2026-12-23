@@ -8,9 +8,11 @@ system:
 - name: GIT_PROXY_REGISTRY
   value: docker.io/library
 - name: CENTER_IMAGE_TAG
-  value: v0.53.0-alpha
+  value: v0.54.0-alpha
 - name: CENTER_WEB_IMAGE_TAG
-  value: v0.40.0-alpha
+  value: v0.41.0-alpha
+- name: GATEWAY_WEB_IMAGE_TAG
+  value: v0.76.0-alpha
 - name: EVIDENCE_ENABLED
   value: 'false'
 - name: FIELD_API_URL
@@ -129,5 +131,7 @@ system:
   value: ./configs/git-proxy
 - name: WEB_NGINX_CONF
   value: ./configs/web/nginx.conf
+- name: GATEWAY_WEB_NGINX_CONF
+  value: ./configs/gateway-web/nginx.conf
 - name: PG_INITDB_DIR
   value: ./sys/db/initdb

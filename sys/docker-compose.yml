@@ -241,6 +241,17 @@ services:
       retries: 5
       start_period: 5s
 
+  # ── 网关控制台前端（wist-gateway-web 静态产物；由 web 的 /gateways/<id>/console/ 反代）──
+  #
+  # 与 center-web 同源（同一个站点入口）：控制台按 URL 自动推导 basePath 与中心代理前缀，
+  # 并从会话里读中心 admin token。不对外发布端口。
+  gateway-web:
+    container_name: wist-center-stack-gateway-web
+    image: ${CENTER_REGISTRY}/wist-gateway-web:${GATEWAY_WEB_IMAGE_TAG}
+    restart: unless-stopped
+    volumes:
+      - ${GATEWAY_WEB_NGINX_CONF}:/etc/nginx/conf.d/default.conf:ro
+
   # ── 前端（nginx：**终止 TLS** + 静态托管 + /api 反代到 center）──
   #
   # 镜像内**不含**站点配置：由 sys/configs/web/nginx.conf.tpl 渲染出 configs/web/nginx.conf 后
@@ -259,6 +270,7 @@ services:
       - "${WEB_BIND_IP}:${WEB_HOST_PORT}:443"
     depends_on:
       - center
+      - gateway-web
 
 volumes:
   postgres16-data:

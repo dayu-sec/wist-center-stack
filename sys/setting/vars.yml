@@ -16,7 +16,7 @@
 #   - 容器内端口/路径/服务名是应用契约，直接写在 sys/docker-compose.yml 里。
 system:
   # 镜像源前缀（每个镜像独立，可分别指向不同 registry；内网/镜像源可逐项覆盖）：
-  #   CENTER_REGISTRY      中心后端 + 前端（wist-center / wist-center-web）
+  #   CENTER_REGISTRY      中心后端 + 前端（wist-center / wist-center-web / wist-gateway-web）
   #   VM_REGISTRY          VictoriaMetrics（观测）
   #   PG_REGISTRY          PostgreSQL（中心存储）
   #   GIT_PROXY_REGISTRY   Center Git Proxy（nginx）
@@ -35,10 +35,13 @@ system:
   # 镜像 tag（钉的是**镜像版本**，与 git tag 无关；中心后端与前端各自独立发版）：
   #   CENTER_IMAGE_TAG       wist-center 的 release tag
   #   CENTER_WEB_IMAGE_TAG   wist-center-web 的 release tag
+  #   GATEWAY_WEB_IMAGE_TAG  wist-gateway-web（网关控制台）的 release tag
   - name: CENTER_IMAGE_TAG
-    value: v0.53.0-alpha
+    value: v0.54.0-alpha
   - name: CENTER_WEB_IMAGE_TAG
-    value: v0.40.0-alpha
+    value: v0.41.0-alpha
+  - name: GATEWAY_WEB_IMAGE_TAG
+    value: v0.76.0-alpha
   # ── 调查报告读口（证据库经计算区 BFF）─────────────────────────────────────
   # 中心**不直连证据服务**（它的读监听只在计算区 compose 网络内），而是调计算区的
   # 对外入口（field 栈 web → field-api）：`GET {FIELD_API_URL}/api/evidence/{cmd_id}`。
@@ -324,6 +327,9 @@ system:
   # 前端站点配置：由 sys/configs/web/nginx.conf.tpl 在 localize 时渲染到此（运行物，不入库）
   - name: WEB_NGINX_CONF
     value: ./configs/web/nginx.conf
+  # 网关控制台静态站点配置（gateway-web 容器）
+  - name: GATEWAY_WEB_NGINX_CONF
+    value: ./configs/gateway-web/nginx.conf
   # PostgreSQL 建表脚本目录（随库入库；首次初始化数据卷时执行）
   - name: PG_INITDB_DIR
     value: ./sys/db/initdb

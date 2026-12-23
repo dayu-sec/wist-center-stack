@@ -134,6 +134,8 @@
   value: ./configs/git-proxy
 - name: WEB_NGINX_CONF
   value: ./configs/web/nginx.conf
+- name: GATEWAY_WEB_NGINX_CONF
+  value: ./configs/gateway-web/nginx.conf
 - name: PG_INITDB_DIR
   value: ./sys/db/initdb
 ";
@@ -415,6 +417,7 @@ services:
              CENTER_ARTIFACT_DIR=./artifacts\n\
              GIT_PROXY_CONFIG_DIR=./configs/git-proxy\n\
              WEB_NGINX_CONF=./configs/web/nginx.conf\n\
+             GATEWAY_WEB_NGINX_CONF=./configs/gateway-web/nginx.conf\n\
              PG_INITDB_DIR=./sys/db/initdb\n",
         );
         tree.write("sys/docker-compose.yml", &full_compose());
@@ -1210,6 +1213,7 @@ services:
              CENTER_ARTIFACT_DIR=./artifacts\n\
              GIT_PROXY_CONFIG_DIR=./configs/git-proxy\n\
              WEB_NGINX_CONF=./configs/web/nginx.conf\n\
+             GATEWAY_WEB_NGINX_CONF=./configs/gateway-web/nginx.conf\n\
              PG_INITDB_DIR=./sys/db/initdb\n",
         );
         // 现场值文件：`values.*` 判据的输入（键名 / 必改项）。
@@ -1232,6 +1236,15 @@ services:
         tree.write("configs/git-proxy/nginx.conf", "events {}\nhttp {}\n");
         tree.write("configs/web/nginx.value.json", "{}\n");
         tree.write("configs/web/nginx.conf", "server {}\n");
+        // gateway-web 的站点配置由 tpl 渲染（无渲染值文件）。
+        tree.write(
+            "sys/configs/gateway-web/nginx.conf.tpl",
+            "server { listen 80; }\n",
+        );
+        tree.write(
+            "configs/gateway-web/nginx.conf",
+            "server { listen 80; }\n",
+        );
         tree.write(
             "sys/configs/center/wist-center-pub.toml.tpl",
             "[server]\npublic_url = \"${CENTER_PUBLIC_URL}\"\n",
@@ -1337,5 +1350,5 @@ services:
         codes.sort_unstable();
         codes.dedup();
         assert_eq!(codes.len(), total, "同一次运行里 code 不能重复：{codes:?}");
-        assert_eq!(total, 27, "判据数量变了要同步文档；现在：{codes:?}");
+        assert_eq!(total, 28, "判据数量变了要同步文档；现在：{codes:?}");
     }
