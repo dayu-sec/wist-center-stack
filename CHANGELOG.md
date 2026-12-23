@@ -3,6 +3,28 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.25.0-alpha] - 2026-12-23
+
+### 新增
+
+- 中心站点新增网关控制台托管：`gateway-web` 容器（`GATEWAY_WEB_IMAGE_TAG`）以静态产物运行，
+  `web` 的 nginx 将 `/gateways/<id>/console/` 剥前缀反代到它；控制台与 center-web 同源（同标签页读
+  中心会话，API 经中心代理前缀），新增 `GATEWAY_WEB_NGINX_CONF` 与 `sys/configs/gateway-web/nginx.conf.tpl`，
+  `operators.gxl` localize 时渲染配置并预建目录。
+- 跟版组件：
+  - `CENTER_IMAGE_TAG` `v0.53.0-alpha` → **`v0.54.0-alpha`**：网关控制台代理（共享队列、路径白名单、
+    `no-store`、归档网关 409）；
+  - `CENTER_WEB_IMAGE_TAG` `v0.40.0-alpha` → **`v0.41.0-alpha`**：独立登录页与退出登录、网关详情客户归属、
+    隔离/归档禁控制台入口、隔离网关分区；
+  - `GATEWAY_WEB_IMAGE_TAG` 新增并设为 **`v0.76.0-alpha`**：维护授权页、中心代理模式、独立登录页与退出。
+- `sys/db/initdb/01_schema.sql` 与 `wist-center 0.54` 同步：补齐历史幂等补列（隔离 / 轮换宽限 /
+  `wp_ins_id` / 机器画像 / 调查运行态 / `compat_json`）、`commands` / `target_commands` 与
+  `gateway_proxy_requests` 表及索引。
+
+### 注意
+
+- 升级后执行 `gops sys localize` 渲染 gateway-web 的 nginx 配置并刷新 `.env`，再 `gops run start`。
+
 ## [0.24.0-alpha] - 2026-12-22
 
 ### 变更
