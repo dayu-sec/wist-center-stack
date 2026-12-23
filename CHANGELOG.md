@@ -3,6 +3,16 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.25.1-alpha] - 2026-12-23
+
+### 修复
+
+- 跟版组件：
+  - `CENTER_IMAGE_TAG` `v0.54.0-alpha` → **`v0.54.1-alpha`**：`galaxy-ops` 批量发布只要求两个 Linux musl 平台；
+  - `CENTER_WEB_IMAGE_TAG` `v0.41.0-alpha` → **`v0.41.1-alpha`**：包管理 `galaxy-ops` 移除 macOS 槽位，不再提示「缺少 macOS · ARM」；
+  - `GATEWAY_WEB_IMAGE_TAG` 保持 `v0.76.0-alpha`。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.25.0-alpha] - 2026-12-23
 
 ### 新增
