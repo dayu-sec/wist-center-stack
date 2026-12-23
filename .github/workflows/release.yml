@@ -23,8 +23,10 @@ jobs:
     name: Build stackcheck (${{ matrix.triple }})
     needs: [stackcheck-test]
     runs-on: ${{ matrix.os }}
+    # macOS 检查器为可选产物：runner 容量受限时不阻断 Linux 两个平台与部署包发布。
+    continue-on-error: ${{ matrix.os == 'macos-15' }}
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - { os: ubuntu-24.04, triple: x86_64-unknown-linux-musl }
@@ -66,7 +68,9 @@ jobs:
   # 的变更一起提交，否则包里带的是旧值。
   package:
     name: Package deployment bundle
-    needs: [stackcheck-build]
+    needs: [stackcheck-test, stackcheck-build]
+    # Linux stackcheck 必需；macOS 可选，缺了也照常出包。
+    if: ${{ !cancelled() && needs.stackcheck-test.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -88,10 +92,11 @@ jobs:
             cp "${dir}/wist-stackcheck" "stage/bin/${triple}/wist-stackcheck"
             chmod 755 "stage/bin/${triple}/wist-stackcheck"
           done
-          # 包内必须真的有三个平台：少一个就会让那部分现场无法体检。
+          # Linux 两个平台必须齐备；macOS 可选（存在则一并打进包）。
           [ -d stage/bin ] || { echo "::error::没有 stage/bin（stackcheck 构建产物缺失）"; exit 1; }
-          count=$(ls -1 stage/bin | wc -l | tr -d ' ')
-          [ "${count}" -ge 3 ] || { echo "::error::stackcheck 只构建出 ${count} 个平台"; exit 1; }
+          for triple in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
+            [ -x "stage/bin/${triple}/wist-stackcheck" ] || { echo "::error::缺少必需平台 ${triple} 的 stackcheck"; exit 1; }
+          done
           find stage -type f -exec ls -lh {} \;
 
       # 中心需要接入 wist-cred；`wist-pki` 预编译件随包发，现场无需装 Rust。
