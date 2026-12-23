@@ -37,9 +37,9 @@ system:
   #   CENTER_WEB_IMAGE_TAG   wist-center-web 的 release tag
   #   GATEWAY_WEB_IMAGE_TAG  wist-gateway-web（网关控制台）的 release tag
   - name: CENTER_IMAGE_TAG
-    value: v0.54.0-alpha
+    value: v0.54.1-alpha
   - name: CENTER_WEB_IMAGE_TAG
-    value: v0.41.0-alpha
+    value: v0.41.1-alpha
   - name: GATEWAY_WEB_IMAGE_TAG
     value: v0.76.0-alpha
   # ── 调查报告读口（证据库经计算区 BFF）─────────────────────────────────────
