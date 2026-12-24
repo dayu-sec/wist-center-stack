@@ -3,6 +3,19 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.28.0-alpha] - 2026-12-24
+
+### 新增
+
+- 跟版组件：
+  - `CENTER_IMAGE_TAG` `v0.56.0-alpha` → **`v0.57.0-alpha`**：集合定义表生成与刷新
+    （`[credentials] secret_schema_path`，默认 `state/secret-schema.json`）、内嵌 cred-peer 经 mTLS 暴露
+    定义表接口供 cred 拉取、网关代理队列租出脱敏/响应一次性消费/过期清理，依赖 `wist-cred-peer 0.9`；
+  - `CENTER_WEB_IMAGE_TAG` `v0.43.0-alpha` → **`v0.43.1-alpha`**：网关控制台入口路径与不可用原因统一
+    （隔离 / 归档），补充控制台托管与登录分离契约测试；
+  - `GATEWAY_WEB_IMAGE_TAG` 保持 `v0.77.0-alpha`。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.27.0-alpha] - 2026-12-24
 
 ### 新增
