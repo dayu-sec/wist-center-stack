@@ -37,11 +37,11 @@ system:
   #   CENTER_WEB_IMAGE_TAG   wist-center-web 的 release tag
   #   GATEWAY_WEB_IMAGE_TAG  wist-gateway-web（网关控制台）的 release tag
   - name: CENTER_IMAGE_TAG
-    value: v0.55.0-alpha
+    value: v0.56.0-alpha
   - name: CENTER_WEB_IMAGE_TAG
-    value: v0.42.0-alpha
+    value: v0.43.0-alpha
   - name: GATEWAY_WEB_IMAGE_TAG
-    value: v0.76.0-alpha
+    value: v0.77.0-alpha
   # ── 调查报告读口（证据库经计算区 BFF）─────────────────────────────────────
   # 中心**不直连证据服务**（它的读监听只在计算区 compose 网络内），而是调计算区的
   # 对外入口（field 栈 web → field-api）：`GET {FIELD_API_URL}/api/evidence/{cmd_id}`。

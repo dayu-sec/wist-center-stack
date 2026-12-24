@@ -3,6 +3,18 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.27.0-alpha] - 2026-12-24
+
+### 新增
+
+- 跟版组件：
+  - `CENTER_IMAGE_TAG` `v0.55.0-alpha` → **`v0.56.0-alpha`**：内嵌 `wist-cred-peer 0.8` 安全资源存储，
+    网关代理维护码可由中心内存里托管的密文条目自动取用（请求头仍然优先）；
+  - `CENTER_WEB_IMAGE_TAG` `v0.42.0-alpha` → **`v0.43.0-alpha`**：维护码改为平台托管（移除手输/localStorage）；
+  - `GATEWAY_WEB_IMAGE_TAG` `v0.76.0-alpha` → **`v0.77.0-alpha`**：中心托管模式下不再前端保存/发送维护码，
+    401/403 提示引导联系管理员在「资源管理」更新。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.26.0-alpha] - 2026-12-24
 
 ### 新增
