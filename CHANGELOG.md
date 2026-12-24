@@ -3,6 +3,17 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.26.0-alpha] - 2026-12-24
+
+### 新增
+
+- 跟版组件：
+  - `CENTER_IMAGE_TAG` `v0.54.1-alpha` → **`v0.55.0-alpha`**：中心级 Agent 总览接口（轻量摘要、归档过滤）；
+  - `CENTER_WEB_IMAGE_TAG` `v0.41.1-alpha` → **`v0.42.0-alpha`**：Agent 总览页（版本→网关→台数、
+    agentd_id / IP / 主机名检索）与 IP 经验过滤；
+  - `GATEWAY_WEB_IMAGE_TAG` 保持 `v0.76.0-alpha`。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.25.1-alpha] - 2026-12-23
 
 ### 修复
