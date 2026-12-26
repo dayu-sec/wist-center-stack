@@ -3,6 +3,15 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.29.1-alpha] - 2026-12-26
+
+### 跟版：gateway-web 0.78.1-alpha
+
+- `GATEWAY_WEB_IMAGE_TAG` `v0.78.0-alpha` → **`v0.78.1-alpha`**：修复中心托管控制台
+  （`/gateways/<id>/console/`）代理模式识别（默认 `console-config.js` 注入空对象不再阻断代理前缀推导，
+  修复「Agent 总览」等页面 404）。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.29.0-alpha] - 2026-12-26
 
 ### 新增
