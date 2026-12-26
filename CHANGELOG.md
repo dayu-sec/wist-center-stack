@@ -3,6 +3,23 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.29.0-alpha] - 2026-12-26
+
+### 新增
+
+- 暴露面实测灯塔（`[light]`）配置：新增 `LIGHT_ENABLED` / `LIGHT_ENVIRONMENT_ID` /
+  `LIGHT_TASK_TTL_SECONDS` / `LIGHT_MAX_TARGETS` / `LIGHT_INTERNET_GATEWAYS` 变量，
+  `wist-center.toml.tpl` 仅在 `light_enabled` 时渲染 `[light]` 段；`init-center.sh` 在早段
+  校验取值范围（TTL 1..=900、max_targets 1..=64、字符串不含引号/反斜杠/换行），默认关。
+- 跟版组件：
+  - `CENTER_IMAGE_TAG` `v0.57.0-alpha` → **`v0.58.0-alpha`**：暴露面灯塔授权 / 许可拉取、
+    发现端口模式、弱口令字典下发计划（`push-weak-password-dictionary`）；
+  - `CENTER_WEB_IMAGE_TAG` `v0.43.1-alpha` → **`v0.44.0-alpha`**：探测授权页与暴露面灯塔
+    授权回执；
+  - `GATEWAY_WEB_IMAGE_TAG` `v0.77.0-alpha` → **`v0.78.0-alpha`**：暴露面等级设置、弱口令题面、
+    灯塔探测与发现快照页面。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.28.0-alpha] - 2026-12-24
 
 ### 新增
