@@ -3,6 +3,15 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.29.2-alpha] - 2026-12-27
+
+### 跟版：center 0.59.0-alpha
+
+- `CENTER_IMAGE_TAG` `v0.58.0-alpha` → **`v0.59.0-alpha`**：新增网关 agent CA 中间证书签发
+  （`POST /api/v1/gateway/agent-ca`、`GET /api/v1/gateway/agent-ca/root`）；灯塔任务新增
+  `gateway_id`（随许可下发与管理面展示），支持共享灯塔以中心 CA 为唯一信任锚。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.29.1-alpha] - 2026-12-26
 
 ### 跟版：gateway-web 0.78.1-alpha
