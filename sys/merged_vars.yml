@@ -19,6 +19,16 @@ system:
   value: https://host.docker.internal:8088
 - name: EVIDENCE_CA_FILE
   value: /wist-center/ca/evidence-ca.pem
+- name: LIGHT_ENABLED
+  value: 'false'
+- name: LIGHT_ENVIRONMENT_ID
+  value: env-default
+- name: LIGHT_TASK_TTL_SECONDS
+  value: '300'
+- name: LIGHT_MAX_TARGETS
+  value: '16'
+- name: LIGHT_INTERNET_GATEWAYS
+  value: ''
 - name: HUB_SOURCE_ENABLED
   value: 'false'
 - name: HUB_SOURCE_BASE_URL

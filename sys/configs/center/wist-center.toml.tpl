@@ -230,6 +230,21 @@ read_token = "${SEC_EVIDENCE_READ_TOKEN}"
 {{#if evidence_ca_file}}ca_file = "{{evidence_ca_file}}"
 {{/if}}timeout_seconds = 10
 {{/if}}
+# 暴露面实测灯塔（`[light]`）：`exposure` 调查时中心把测试许可写入各灯塔队列。
+# `LIGHT_ENABLED=false`（缺省）时整段省略（不启用灯塔实测）。
+{{#if light_enabled}}
+[light]
+# `enabled = true`（与任意一项有值等效；false = 显式关闭）。
+enabled = true
+# 测试许可里的环境 id（与 agent 证书 URI SAN 的 env 段一致）。
+environment_id = "{{light_environment_id}}"
+# 测试许可默认有效期（秒，1..=900）。
+task_ttl_seconds = {{light_task_ttl_seconds}}
+# 单任务最多目标数（1..=64）。
+max_targets = {{light_max_targets}}
+# 允许注册 / 拉取共享互联网灯塔（全租户许可）的 gateway 节点 id（逗号分隔）；空 = 禁止。
+internet_gateways = "{{light_internet_gateways}}"
+{{/if}}
 # 本进程自己的运行日志（env_logger，走 log facade）。
 # 落文件（相对本配置目录解析 → 已挂载的 /wist-center/logs/，自动建父目录），写满自轮转。
 # 注意：给了 `file` 就**不再**写 stderr（`docker logs` 看不到中心自身日志；打开失败会回落 stderr）。

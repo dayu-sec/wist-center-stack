@@ -64,6 +64,25 @@ system:
   - name: EVIDENCE_CA_FILE
     value: /wist-center/ca/evidence-ca.pem
 
+  # ── 暴露面实测灯塔（`[light]`）────────────────────────────────────────────
+  # `exposure` 调查时中心把测试许可写入各灯塔队列（共享互联网灯塔 + 本客户的办公灯塔）。
+  # 默认关；要开就在现场 `values/` 里设 `LIGHT_ENABLED=true`。
+  # `LIGHT_ENVIRONMENT_ID` 必须与 agent 证书 URI SAN 的 environment 段一致。
+  # `LIGHT_TASK_TTL_SECONDS`（1..=900，默认 300）是测试许可的最长有效期；
+  # `LIGHT_MAX_TARGETS`（1..=64，默认 16）是单任务最多端口数；
+  # `LIGHT_INTERNET_GATEWAYS`（逗号分隔的 gateway 节点 id）是允许注册 / 拉取共享互联网灯塔的
+  # gateway；**空 = 拒绝任何 internet 灯塔注册**（普通租户网关不能变成共享灯塔）。
+  - name: LIGHT_ENABLED
+    value: 'false'
+  - name: LIGHT_ENVIRONMENT_ID
+    value: env-default
+  - name: LIGHT_TASK_TTL_SECONDS
+    value: '300'
+  - name: LIGHT_MAX_TARGETS
+    value: '16'
+  - name: LIGHT_INTERNET_GATEWAYS
+    value: ''
+
   # ── Hub 软件源（`[packages.hub]`）──────────────────────────────────────
   # 开启后「安装包录入」自动探测最新版本**优先**调 Hub 开放面 API
   # （`/open/v1/components/{component}/downloads`），失败回退 GitHub / COS。

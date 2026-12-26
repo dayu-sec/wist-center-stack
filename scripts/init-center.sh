@@ -69,6 +69,12 @@ CREDENTIALS_REQUIRE_SIGNATURE="${CREDENTIALS_REQUIRE_SIGNATURE:-true}"
 EVIDENCE_ENABLED="${EVIDENCE_ENABLED:-false}"
 FIELD_API_URL="${FIELD_API_URL:-}"
 EVIDENCE_CA_FILE="${EVIDENCE_CA_FILE:-}"
+# 暴露面实测灯塔（`[light]`）：来自 vars 的 LIGHT_*；默认关（整段不渲染）。
+LIGHT_ENABLED="${LIGHT_ENABLED:-false}"
+LIGHT_ENVIRONMENT_ID="${LIGHT_ENVIRONMENT_ID:-env-default}"
+LIGHT_TASK_TTL_SECONDS="${LIGHT_TASK_TTL_SECONDS:-300}"
+LIGHT_MAX_TARGETS="${LIGHT_MAX_TARGETS:-16}"
+LIGHT_INTERNET_GATEWAYS="${LIGHT_INTERNET_GATEWAYS:-}"
 # Hub 软件源（`[packages.hub]`）：开开关时必须同时有地址与密钥文件里的 hub_source_token。
 HUB_SOURCE_ENABLED="${HUB_SOURCE_ENABLED:-false}"
 HUB_SOURCE_BASE_URL="${HUB_SOURCE_BASE_URL:-}"
@@ -78,6 +84,45 @@ case "${EVIDENCE_ENABLED}" in
   true|false) ;;
   *)
     echo "错误：EVIDENCE_ENABLED 只能是 'true' 或 'false'（当前：'${EVIDENCE_ENABLED}'）" >&2
+    exit 1
+    ;;
+esac
+case "${LIGHT_ENABLED}" in
+  true|false) ;;
+  *)
+    echo "错误：LIGHT_ENABLED 只能是 'true' 或 'false'（当前：'${LIGHT_ENABLED}'）" >&2
+    exit 1
+    ;;
+esac
+case "${LIGHT_TASK_TTL_SECONDS}" in
+  ''|*[!0-9]*)
+    echo "错误：LIGHT_TASK_TTL_SECONDS 必须是整数（1..=900）：'${LIGHT_TASK_TTL_SECONDS}'" >&2
+    exit 1
+    ;;
+esac
+if [[ "${LIGHT_TASK_TTL_SECONDS}" -lt 1 || "${LIGHT_TASK_TTL_SECONDS}" -gt 900 ]]; then
+  echo "错误：LIGHT_TASK_TTL_SECONDS 必须在 1..=900：'${LIGHT_TASK_TTL_SECONDS}'" >&2
+  exit 1
+fi
+case "${LIGHT_MAX_TARGETS}" in
+  ''|*[!0-9]*)
+    echo "错误：LIGHT_MAX_TARGETS 必须是整数（1..=64）：'${LIGHT_MAX_TARGETS}'" >&2
+    exit 1
+    ;;
+esac
+if [[ "${LIGHT_MAX_TARGETS}" -lt 1 || "${LIGHT_MAX_TARGETS}" -gt 64 ]]; then
+  echo "错误：LIGHT_MAX_TARGETS 必须在 1..=64：'${LIGHT_MAX_TARGETS}'" >&2
+  exit 1
+fi
+case "${LIGHT_ENVIRONMENT_ID}" in
+  ''|*["'\\"]*|*$'\n'*)
+    echo "错误：LIGHT_ENVIRONMENT_ID 必须是非空且不含引号/反斜杠/换行的文本：'${LIGHT_ENVIRONMENT_ID}'" >&2
+    exit 1
+    ;;
+esac
+case "${LIGHT_INTERNET_GATEWAYS}" in
+  *["'\\"]*|*$'\n'*)
+    echo "错误：LIGHT_INTERNET_GATEWAYS 不能含引号/反斜杠/换行：'${LIGHT_INTERNET_GATEWAYS}'" >&2
     exit 1
     ;;
 esac
@@ -342,6 +387,11 @@ cat >"${tmp}" <<EOF
   "evidence_enabled": ${EVIDENCE_ENABLED},
   "field_api_url": "${FIELD_API_URL}",
   "evidence_ca_file": "${EVIDENCE_CA_FILE}",
+  "light_enabled": ${LIGHT_ENABLED},
+  "light_environment_id": "${LIGHT_ENVIRONMENT_ID}",
+  "light_task_ttl_seconds": ${LIGHT_TASK_TTL_SECONDS},
+  "light_max_targets": ${LIGHT_MAX_TARGETS},
+  "light_internet_gateways": "${LIGHT_INTERNET_GATEWAYS}",
   "hub_source_enabled": ${HUB_SOURCE_ENABLED},
   "hub_source_base_url": "${HUB_SOURCE_BASE_URL}",
   "hub_source_ca_file": "${HUB_SOURCE_CA_FILE}",
