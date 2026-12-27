@@ -3,6 +3,32 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.0-alpha] - 2026-12-27
+
+### 变更：节点/探灯区分与 WarpLightStack 录入
+
+- 安装包来源新增 `wist-light-stack`（WarpLightStack）：GitHub `dayu-sec/wist-light-stack` + COS 前缀
+  `wist-light-stack`，制品录入页可选/自动探测最新灯塔运行时包。
+- 节点态势 / 节点管理按 `GET /api/v1/admin/lighthouse/nodes` 区分「网关」与「探灯」
+  （`kind=internet` ⇒ 探灯；`kind=internal` ⇒ 网关 · 办公灯塔），页面提供「全部 / 网关 / 探灯」
+  TAB 与卡片类型标签。
+- 发布计划按组件过滤不匹配节点（网关组件排除探灯、`wist-light-stack` 只发探灯）；
+  「升级」组新增 `wist-light-stack`。
+- 「证书下发」只保留中心 CA-G 根（`center-ca-g`）：移除中心服务端 CA（`center-ca-s`）选项与派发支持。
+
+### 跟版组件
+
+- `CENTER_IMAGE_TAG` `v0.61.0-alpha` → **`v0.62.0-alpha`**：
+  - 新增管理面 `GET /api/v1/admin/lighthouse/nodes`（已注册灯塔节点列表）；
+  - 「证书下发」不再接受/派发 `center-ca-s`，只派发 `center-ca-g`。
+- `CENTER_WEB_IMAGE_TAG` `v0.46.0-alpha` → **`v0.47.0-alpha`**：
+  - 侧边导航与页面改称「节点」（节点态势 / 节点管理）；
+  - 节点态势 / 节点管理区分网关与探灯并加 TAB；发布编辑目标按组件过滤不匹配节点；
+  - 安装包录入页按 系统 / 服务 / 工具 / 知识库 分类，新增 `WarpLightStack`（wist-light-stack）录入与升级入口；
+  - 发布计划「证书下发」只保留「中心 CA-G 根」。
+- 宿主接入器 `wist-gwlinkd` 同步跟版 `v0.36.0-alpha`（随宿主侧升级使用）。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.30.0-alpha] - 2026-12-27
 
 ### 变更：灯塔实测开关改为运行态
