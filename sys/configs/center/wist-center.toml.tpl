@@ -109,6 +109,14 @@ cos_prefix = "wist-gateway-stack"
 cos_region = "ap-hongkong"
 
 [[packages.sources]]
+component = "wist-light-stack"
+github_repo = "dayu-sec/wist-light-stack"
+github_proxy = "https://githubproxy.cc"
+cos_bucket = "github-1347593047"
+cos_prefix = "wist-light-stack"
+cos_region = "ap-hongkong"
+
+[[packages.sources]]
 component = "wist-gwlinkd"
 github_repo = "dayu-sec/wist-gwlinkd"
 github_proxy = "https://githubproxy.cc"
