@@ -3,6 +3,17 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.2-alpha] - 2026-12-27
+
+### 跟版
+
+- `CENTER_IMAGE_TAG` `v0.62.0-alpha` → **`v0.63.0-alpha`**：`[light].max_targets` 默认值与范围
+  调整为 256（`1..=256`），随灯塔许可拉取响应下发。
+
+### 变更
+
+- 中心配置模板 `[light]` 显式渲染 `max_targets = 256`（与组件默认值一致）。
+
 ## [0.31.1-alpha] - 2026-12-27
 
 ### 跟版
