@@ -66,22 +66,14 @@ system:
 
   # ── 暴露面实测灯塔（`[light]`）────────────────────────────────────────────
   # `exposure` 调查时中心把测试许可写入各灯塔队列（共享互联网灯塔 + 本客户的办公灯塔）。
-  # 默认关；要开就在现场 `values/` 里设 `LIGHT_ENABLED=true`。
+  # 灯塔实测开关是**运行态控制**：在中心控制台「探测授权」页切换
+  # （`GET/PUT /api/v1/admin/light/settings`，默认开启，热生效不重启）；这里不提供部署开关。
   # `LIGHT_ENVIRONMENT_ID` 必须与 agent 证书 URI SAN 的 environment 段一致。
-  # `LIGHT_TASK_TTL_SECONDS`（1..=900，默认 300）是测试许可的最长有效期；
-  # `LIGHT_MAX_TARGETS`（1..=64，默认 16）是单任务最多端口数；
-  # `LIGHT_INTERNET_GATEWAYS`（逗号分隔的 gateway 节点 id）是允许注册 / 拉取共享互联网灯塔的
-  # gateway；**空 = 拒绝任何 internet 灯塔注册**（普通租户网关不能变成共享灯塔）。
-  - name: LIGHT_ENABLED
-    value: 'false'
+  # 独立部署的 wist-light-stack 即共享互联网灯塔，不需要白名单/角色配置；
+  # gateway-stack 内置的是办公灯塔，其启停由网关运行态开关控制。
+  # 许可 TTL / 报名上限等使用中心内建默认值（300s / 16）。
   - name: LIGHT_ENVIRONMENT_ID
     value: env-default
-  - name: LIGHT_TASK_TTL_SECONDS
-    value: '300'
-  - name: LIGHT_MAX_TARGETS
-    value: '16'
-  - name: LIGHT_INTERNET_GATEWAYS
-    value: ''
 
   # ── Hub 软件源（`[packages.hub]`）──────────────────────────────────────
   # 开启后「安装包录入」自动探测最新版本**优先**调 Hub 开放面 API

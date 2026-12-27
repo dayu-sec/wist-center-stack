@@ -5,7 +5,7 @@
 #
 # 钉住的行为：
 #   1. `sys/setting/vars.yml` 里的 LIGHT_* 已同步到 `sys/merged_vars.yml`；
-#   2. 模板只在 `light_enabled` 时渲染 `[light]`，且带 `internet_gateways`；
+#   2. 模板始终渲染 `[light]`（开关改为运行态控制，不再有部署变量/条件块）；
 #   3. `init-center.sh` 非法参数在早段明确拒绝（不进入证书生成 / 密钥校验）。
 set -uo pipefail
 
@@ -47,15 +47,17 @@ else
   no "vars.yml 与 merged_vars.yml 不一致："
   diff "${TMP}/vars.txt" "${TMP}/merged.txt" | sed 's/^/       /' >&2
 fi
-grep -q '^LIGHT_INTERNET_GATEWAYS=' "${TMP}/vars.txt" || no "vars.yml 缺 LIGHT_INTERNET_GATEWAYS"
-ok "含 LIGHT_INTERNET_GATEWAYS"
-
-echo "② 模板：light_enabled 条件块 + internet_gateways"
+echo '② 模板：[light] 始终渲染'
 tpl="${REPO}/sys/configs/center/wist-center.toml.tpl"
-grep -q '{{#if light_enabled}}' "${tpl}" || no "模板缺 light_enabled 条件块"
-grep -q 'internet_gateways = "{{light_internet_gateways}}"' "${tpl}" \
-  || no "模板缺 internet_gateways 渲染行"
-grep -q 'max_targets = {{light_max_targets}}' "${tpl}" || no "模板缺 max_targets"
+grep -q '^\[light\]$' "${tpl}" || no "模板缺 [light] 段"
+grep -q 'environment_id = "{{light_environment_id}}"' "${tpl}" \
+  || no "模板缺 environment_id 渲染行"
+if grep -q 'light_enabled' "${tpl}"; then
+  no "模板仍按 light_enabled 条件渲染（开关已改为运行态控制）"
+fi
+if grep -q 'internet_gateways' "${tpl}"; then
+  no "模板仍渲染 internet_gateways（已改为网关证书角色）"
+fi
 ok "模板形状正确"
 
 echo "③ init-center 早段参数校验"
@@ -80,22 +82,13 @@ run_init() { # run_init <root> VAR=VAL...
   ) >"${TMP}/init.log" 2>&1
 }
 
-for bad in \
-  "LIGHT_ENABLED=maybe" \
-  "LIGHT_TASK_TTL_SECONDS=0" \
-  "LIGHT_TASK_TTL_SECONDS=901" \
-  "LIGHT_MAX_TARGETS=0" \
-  "LIGHT_MAX_TARGETS=65" \
-  "LIGHT_ENVIRONMENT_ID=" \
-  "LIGHT_INTERNET_GATEWAYS=gw-a,bad\"id"; do
-  root="${TMP}/bad-$RANDOM-$RANDOM"
-  mk_stack "${root}"
-  if run_init "${root}" "${bad}"; then
-    no "${bad} 应该被拒绝"
-  else
-    ok "${bad} 被拒绝"
-  fi
-done
+root="${TMP}/bad-environment-id"
+mk_stack "${root}"
+if run_init "${root}" "LIGHT_ENVIRONMENT_ID="; then
+  no "LIGHT_ENVIRONMENT_ID= 应该被拒绝"
+else
+  ok "LIGHT_ENVIRONMENT_ID= 被拒绝"
+fi
 
 printf '\n通过 %d，失败 %d\n' "${pass}" "${fail}"
 [[ ${fail} -eq 0 ]]
