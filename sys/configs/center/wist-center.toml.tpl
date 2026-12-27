@@ -243,6 +243,8 @@ read_token = "${SEC_EVIDENCE_READ_TOKEN}"
 [light]
 # 测试许可里的环境 id（与 agent 证书 URI SAN 的 env 段一致）。
 environment_id = "{{light_environment_id}}"
+# 单任务最多目标端口数（灯塔本地 probe.max_targets_per_task 同样是安全上限，取小）。
+max_targets = 256
 # 本进程自己的运行日志（env_logger，走 log facade）。
 # 落文件（相对本配置目录解析 → 已挂载的 /wist-center/logs/，自动建父目录），写满自轮转。
 # 注意：给了 `file` 就**不再**写 stderr（`docker logs` 看不到中心自身日志；打开失败会回落 stderr）。
