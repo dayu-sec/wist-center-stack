@@ -3,6 +3,13 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.4-alpha] - 2026-12-28
+
+### 跟版
+
+- `CENTER_IMAGE_TAG` `v0.64.0-alpha` → **`v0.65.0-alpha`**：互联网灯塔忽略灯塔侧网段，
+  仅 internal 灯塔下发与展示 `network`（清除历史脏值影响）。
+
 ## [0.31.3-alpha] - 2026-12-28
 
 ### 跟版
