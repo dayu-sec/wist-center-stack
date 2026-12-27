@@ -3,6 +3,12 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.1-alpha] - 2026-12-27
+
+### 跟版
+
+- `GATEWAY_WEB_IMAGE_TAG` `v0.79.0-alpha` → **`v0.80.0-alpha`**：调查证据表结论先行、状态与证据备注可读性整理。
+
 ## [0.31.0-alpha] - 2026-12-27
 
 ### 变更：节点/探灯区分与 WarpLightStack 录入
