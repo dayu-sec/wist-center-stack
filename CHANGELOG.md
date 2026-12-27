@@ -3,6 +3,32 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.30.0-alpha] - 2026-12-27
+
+### 变更：灯塔实测开关改为运行态
+
+- 移除 `LIGHT_ENABLED` / `LIGHT_TASK_TTL_SECONDS` / `LIGHT_MAX_TARGETS` /
+  `LIGHT_INTERNET_GATEWAYS` 变量；`[light]` 段始终渲染，仅保留 `LIGHT_ENVIRONMENT_ID`。
+  灯塔实测开关改由中心管理面 `GET/PUT /api/v1/admin/light/settings` 运行态控制（默认开启、热生效），
+  办公灯塔按网关自述的 `light_enabled` 运行态入队/拉取。
+- `init-center.sh` 相应精简，`dev/tests/light-config.test.sh` 同步。
+
+### 跟版组件
+
+- `CENTER_IMAGE_TAG` `v0.59.0-alpha` → **`v0.61.0-alpha`**：
+  - 0.60.0：灯塔实测运行态开关（关闭时 `exposure` 调查不入队许可、拉取返回空任务），
+    办公灯塔按网关运行态开关（取自 gwlinkd 上报的 `X-Wist-Light-Enabled`），移除
+    `[light].internet_gateways` 白名单与转发授权；
+  - 0.61.0：新增「证书下发」灰度计划动作 `push-certificate`，派发时按类型写入
+    `GatewayUpgradePlan.certificate_pem`（中心 CA-G 根 / 中心服务端 CA）与证书 DER 指纹。
+- `CENTER_WEB_IMAGE_TAG` `v0.44.0-alpha` → **`v0.46.0-alpha`**：
+  - 0.45.0：探测授权页新增「灯塔实测」运行态开关与 `light_disabled` 跳过说明展示；
+  - 0.46.0：发布计划「分发」组新增「证书下发」与「弱口令字典下发」，安装包页新增
+    「弱口令字典」录入标签。
+- `GATEWAY_WEB_IMAGE_TAG` `v0.78.1-alpha` → **`v0.79.0-alpha`**：节点配置新增探测灯塔开关，
+  暴露面等级改为 Tab。
+- `sys/merged_vars.yml` 与 `sys/setting/vars.yml` 同步。
+
 ## [0.29.2-alpha] - 2026-12-27
 
 ### 跟版：center 0.59.0-alpha
