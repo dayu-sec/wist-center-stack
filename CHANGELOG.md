@@ -3,6 +3,13 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.3-alpha] - 2026-12-28
+
+### 跟版
+
+- `CENTER_IMAGE_TAG` `v0.63.0-alpha` → **`v0.64.0-alpha`**：存储、管理面展示并在调查命令
+  `lighthouses[]` 下发灯塔节点网段 CIDR。
+
 ## [0.31.2-alpha] - 2026-12-27
 
 ### 跟版
