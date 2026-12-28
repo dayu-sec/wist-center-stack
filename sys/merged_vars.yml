@@ -12,7 +12,7 @@ system:
 - name: CENTER_WEB_IMAGE_TAG
   value: v0.47.0-alpha
 - name: GATEWAY_WEB_IMAGE_TAG
-  value: v0.80.1-alpha
+  value: v0.81.0-alpha
 - name: EVIDENCE_ENABLED
   value: 'false'
 - name: FIELD_API_URL
