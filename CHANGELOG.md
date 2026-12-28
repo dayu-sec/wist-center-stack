@@ -3,6 +3,14 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.5-alpha] - 2026-12-28
+
+### 跟版
+
+- `GATEWAY_WEB_IMAGE_TAG` `v0.80.0-alpha` → **`v0.80.1-alpha`**：调查证据表把
+  `side_effect=tcp_handshake_only` 展示为「探测方式：仅 TCP 连接尝试（成功则握手即关，
+  不发送应用层数据）」。
+
 ## [0.31.4-alpha] - 2026-12-28
 
 ### 跟版
