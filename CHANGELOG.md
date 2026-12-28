@@ -3,6 +3,15 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.7-alpha] - 2026-12-28
+
+### 跟版
+
+- `CENTER_IMAGE_TAG` `v0.65.0-alpha` → **`v0.67.0-alpha`**：管理面新增客户列表与外部地址接口，
+  灯塔许可对 `kind=internet` 下发客户外部地址与外部目标策略，任务视图含外部地址计数。
+- `CENTER_WEB_IMAGE_TAG` `v0.47.0-alpha` → **`v0.48.0-alpha`**：新增「客户列表」页与外部 IP 展示。
+- `GATEWAY_WEB_IMAGE_TAG` `v0.81.0-alpha` → **`v0.82.0-alpha`**：调查证据表支持外部地址可达性展示。
+
 ## [0.31.6-alpha] - 2026-12-28
 
 ### 跟版
