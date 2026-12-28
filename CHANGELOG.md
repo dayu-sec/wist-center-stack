@@ -3,6 +3,13 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.8-alpha] - 2026-12-28
+
+### 跟版
+
+- `CENTER_IMAGE_TAG` `v0.67.0-alpha` → **`v0.68.0-alpha`**：新增灯塔周期同步客户外部地址接口
+  `GET /api/v1/gateway/lighthouse/external-addresses`（供互联网灯塔预热扫描缓存）。
+
 ## [0.31.7-alpha] - 2026-12-28
 
 ### 跟版
