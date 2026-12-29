@@ -3,6 +3,13 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.10-alpha] - 2026-12-29
+
+### 跟版
+
+- `GATEWAY_WEB_IMAGE_TAG` `v0.82.1-alpha` → **`v0.82.2-alpha`**：调查证据表展示外部归属
+  `not_exposed`、`inbound_match` / `marker_hops` / `dscp_cleared`。
+
 ## [0.31.9-alpha] - 2026-12-29
 
 ### 跟版
