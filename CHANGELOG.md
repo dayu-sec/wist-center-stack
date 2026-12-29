@@ -3,6 +3,15 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.12-alpha] - 2026-12-29
+
+### 跟版
+
+- `CENTER_IMAGE_TAG` `v0.68.0-alpha` → **`v0.69.0-alpha`**：管理面新增取消灰度发布计划接口
+  `POST /api/v1/admin/rollout-plans/cancel`。
+- `CENTER_WEB_IMAGE_TAG` `v0.48.0-alpha` → **`v0.49.0-alpha`**：新增平台 / 客户视图切换与客户范围页
+  （节点 / Agent / 探测授权 / 外部 IP），发布执行页支持取消未终结计划。
+
 ## [0.31.11-alpha] - 2026-12-29
 
 ### 跟版
