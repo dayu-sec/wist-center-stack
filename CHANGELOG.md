@@ -3,6 +3,13 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.11-alpha] - 2026-12-29
+
+### 跟版
+
+- `GATEWAY_WEB_IMAGE_TAG` `v0.82.2-alpha` → **`v0.82.3-alpha`**：调查报告详情识别外部可达性的
+  「证明 / 证伪 / 未决 / 证据」行并降一档展示。
+
 ## [0.31.10-alpha] - 2026-12-29
 
 ### 跟版
