@@ -3,6 +3,18 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.31.14-alpha] - 2026-12-30
+
+### 跟版
+
+- `GATEWAY_WEB_IMAGE_TAG` `v0.82.5-alpha` → **`v0.82.6-alpha`**：指标采集页对齐
+  `ApplicationMetrics` 正式采集面，并增加常用应用模板（WarpParse monitor / 含租户网关 / 通用 JSONL）。
+
+### 升级注意
+
+- 指标采集页依赖目标网关运行 `wist-gateway` ≥ 0.102.0（`ApplicationMetrics` 采集面），
+  知识库需 ≥ 1.1.0（`catalog_version` 47）。
+
 ## [0.31.13-alpha] - 2026-12-30
 
 ### 跟版
