@@ -3,6 +3,23 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.32.0-alpha] - 2026-12-30
+
+### 跟版
+
+- `CENTER_IMAGE_TAG` `v0.69.0-alpha` → **`v0.70.0-alpha`**：支持 Gateway 部署模式与平台 infra 发布；
+  状态上报/运行态视图新增 `deployment_mode`，发布 `wparse-release` 时按模式匹配目标网关。
+- `CENTER_WEB_IMAGE_TAG` `v0.49.0-alpha` → **`v0.50.0-alpha`**：发布页新增 `wparse-infra-platform`
+  入口，按仓库 `mode` 过滤目标网关并展示部署模式。
+- `GATEWAY_WEB_IMAGE_TAG` `v0.82.6-alpha` → **`v0.82.7-alpha`**：顶栏移除自动刷新/手动刷新，
+  新增部署模式标识。
+
+### 新增
+
+- 新增 `PLATFORM_INFRA_REPO_URL` 平台模式 infra 仓配置并纳入 Git Proxy 白名单；
+  `wparse_release` 启用条件改为「规则仓 + 至少一个 infra 仓」。
+- Center 渲染值新增 `git_proxy_base`，供网关全量安装脚本生成 `WPARSE_PROJECT_*_REPO`。
+
 ## [0.31.14-alpha] - 2026-12-30
 
 ### 跟版

@@ -5,7 +5,7 @@
 # 渲染值: configs/git-proxy/git-proxy.value.json（本栈 localize 流程生成，600）
 #
 # 安全边界（设计文档 §5.2.1）：
-#   · 只允许**两个仓库**的 smart HTTP 读端点（info/refs、git-upload-pack、HEAD）；
+#   · 只允许**已配置规则/基建仓库**（WP_RULES_REPO_URL / WP_INFRA_REPO_URL / PLATFORM_INFRA_REPO_URL）的 smart HTTP 读端点（info/refs、git-upload-pack、HEAD）；
 #   · 短路径别名（`/<repo>`）只对已配置的仓库生成，命中后 `rewrite ... last` 回到全路径白名单，
 #     不是第二条通路（见 `GIT_PROXY_SHORT_PREFIX`）；
 #   · 绝不写 `location / { proxy_pass ...; }` —— 否则等于把带 CNB token 的通用 SSRF 暴露出去；
@@ -66,7 +66,7 @@ http {
         # 可选 IP allowlist（GIT_PROXY_ALLOW_CIDR，逗号分隔）。
 {{{git_proxy_allow}}}
 
-        # 只放行两个仓库的 smart HTTP 读端点。proxy_pass **不带 URI**，保留原始路径/查询串。
+        # 只放行已配置规则/基建仓库的 smart HTTP 读端点。proxy_pass **不带 URI**，保留原始路径/查询串。
         location ~ ^{{{git_proxy_repo_regex}}}/(info/refs|git-upload-pack)$ {
             if ($arg_service = "git-receive-pack") { return 403; }
             if ($request_method !~ ^(GET|POST)$) { return 403; }
@@ -94,7 +94,7 @@ http {
             proxy_send_timeout 300s;
         }
 
-        # 部分 Git 客户端会探测 HEAD（dumb 协议）；仍只限两个仓库。
+        # 部分 Git 客户端会探测 HEAD（dumb 协议）；仍只限已配置仓库。
         location ~ ^{{{git_proxy_repo_regex}}}/HEAD$ {
             if ($request_method != GET) { return 403; }
 

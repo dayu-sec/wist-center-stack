@@ -13,14 +13,15 @@
 #   GIT_PROXY_DOMAIN                Git Proxy 对外域名；**留空 = 沿用 API_WGC_DOMAIN**
 #   API_WGC_DOMAIN                  网关面域名（上者的默认值）
 #   WP_RULES_REPO_URL               上游规则仓库（与 infra 必须同主机）
-#   WP_INFRA_REPO_URL               上游配置仓库
+#   WP_INFRA_REPO_URL               上游配置仓库（自建模式）
+#   PLATFORM_INFRA_REPO_URL            上游配置仓库（平台模式，可选；同样进白名单）
 #   WP_GIT_BASE_URL                 上游基址；留空 = 从仓库 URL 推导 `scheme://host[:port]`
 #   WP_GIT_AUTH_HEADER              鉴权头名（默认 Authorization；Basic 口径）
 #   WP_GIT_PUB_USER                 读账号（可被 .wist 的 wp_git_pub_user 覆盖）
-#   GIT_PROXY_SHORT_PREFIX          短路径别名要补上的上游目录前缀：留空 = 自动取两个仓库的
+#   GIT_PROXY_SHORT_PREFIX          短路径别名要补上的上游目录前缀：留空 = 自动取已配置仓库的
 #                                   公共上级目录（`.../<组>/<项目>/wp-*` → `<组>/<项目>`，
 #                                   于是 Gateway 侧可以只写 `/wp-infra`）；
-#                                   `off` = 不生成别名；也可显式写一个前缀（必须同时是两个仓库的前缀）。
+#                                   `off` = 不生成别名；也可显式写一个前缀（必须是所有仓库的公共前缀）。
 #   GIT_PROXY_REPO_PREFIX           **路径前缀映射**：留空（默认）/ `auto` = 取两个规则仓的
 #                                   **公共上级目录**（如 `/dy-sec/jingang-cust/wist`），该前缀下
 #                                   任意仓都放行（仍只 info/refs / git-upload-pack / HEAD 三个
@@ -34,8 +35,8 @@
 #   密钥 wp_git_pub_token / wp_git_pub_user：来自 `.wist/sec-value.yml`（只读，不生成不补键）
 #
 # 降级（不阻断 localize，与 init-center.sh「只配一个 repo 就关掉发布」同口径）：
-#   · 两个仓库都没配 → 渲染出「白名单永不命中」的 nginx：进程照常起，但拒绝一切 git 请求；
-#   · 只配了一个      → 白名单只收它；
+#   · 仓库都没配      → 渲染出「白名单永不命中」的 nginx：进程照常起，但拒绝一切 git 请求；
+#   · 只配了部分      → 白名单只收已配置的仓库；
 #   · 缺读 token      → 上游鉴权头留注释，私有仓库会返回 401。
 #
 # 幂等：JSON 内容不变就不碰 mtime。
@@ -118,7 +119,7 @@ mkdir -p "${OUT_DIR}"
 tmp="$(mktemp "${OUT_DIR}/.git-proxy.value.XXXXXX")"
 python3 - "${tmp}" "${SERVER_NAME}" "${WP_GIT_BASE_URL}" "${WP_GIT_AUTH_HEADER}" \
   "${WP_GIT_PUB_USER}" "${GIT_PUB_TOKEN}" \
-  "${WP_RULES_REPO_URL:-}" "${WP_INFRA_REPO_URL:-}" \
+  "${WP_RULES_REPO_URL:-}" "${WP_INFRA_REPO_URL:-}" "${PLATFORM_INFRA_REPO_URL:-}" \
   "${GIT_PROXY_SHORT_PREFIX}" \
   "${GIT_PROXY_ALLOW_CIDR}" "${GIT_PROXY_CLIENT_CERT_VERIFY}" \
   "${GIT_PROXY_REPO_PREFIX}" \
@@ -138,15 +139,16 @@ from urllib.parse import urlparse
     git_token,
     models_url,
     infra_url,
+    platform_infra_url,
     short_prefix,
     allow_cidr,
     client_cert_mode,
     repo_prefix,
     tpl_repo,
     proxy_port,
-) = sys.argv[1:15]
+) = sys.argv[1:16]
 
-# 从未命中的占位路径：两个仓库都没配时用它，保证 nginx 语法合法且拒绝一切请求。
+# 从未命中的占位路径：所有仓库都没配时用它，保证 nginx 语法合法且拒绝一切请求。
 DISABLED_PATH = "/__git_proxy_disabled__"
 # 短路径别名未启用时用另一条永不命中的占位（与上者同口径）。
 DISABLED_ALIAS_REGEX = re.escape(DISABLED_PATH)
@@ -169,7 +171,7 @@ def repo_paths(parsed):
 def common_dir_prefix(paths):
     """多个仓库路径的**公共上级目录**（不会含仓库名本身）。
 
-    两个仓库不同名，所以公共段到这里就会停；只有一个仓库时无「公共目录」可言。
+    仓库不同名，所以公共段到这里就会停；只有一个仓库时无「公共目录」可言。
     """
     if len(paths) < 2:
         return ""
@@ -183,7 +185,11 @@ def common_dir_prefix(paths):
 
 
 configured = []
-for label, url in (("WP_RULES_REPO_URL", models_url), ("WP_INFRA_REPO_URL", infra_url)):
+for label, url in (
+    ("WP_RULES_REPO_URL", models_url),
+    ("WP_INFRA_REPO_URL", infra_url),
+    ("PLATFORM_INFRA_REPO_URL", platform_infra_url),
+):
     if not url:
         continue
     parsed = urlparse(url)
@@ -199,8 +205,8 @@ if not configured:
     # 没配仓库：保留一台「拒一切」的 nginx（不阻断 localize —— 中心单独部署是合法形态，
     # 且产品默认值本来就是空）。这里必须说一句，否则现场只会看到网关拉不到规则。
     print(
-        "  ⚠ 未配置 WP_RULES_REPO_URL / WP_INFRA_REPO_URL：Git Proxy 白名单为空，将拒绝一切 git 请求"
-        "（网关 project_remote 拉不到规则）",
+        "  ⚠ 未配置 WP_RULES_REPO_URL / WP_INFRA_REPO_URL / PLATFORM_INFRA_REPO_URL："
+        "Git Proxy 白名单为空，将拒绝一切 git 请求（网关 project_remote 拉不到规则）",
         file=sys.stderr,
     )
     # 上游写成回环回退地址：nginx 在**加载时**就会解析 upstream 主机名，
@@ -219,7 +225,7 @@ else:
         raise SystemExit(f"WP_GIT_BASE_URL 不合法：{git_base!r}")
     host_names = {p.hostname for _, p in configured} | {base.hostname}
     if len(host_names) > 1:
-        raise SystemExit("两个仓库与 WP_GIT_BASE_URL 必须同主机（Git Proxy 只反代一个上游）")
+        raise SystemExit("已配置仓库与 WP_GIT_BASE_URL 必须同主机（Git Proxy 只反代一个上游）")
     git_host = base.hostname
     git_authority = git_host if not base.port else f"{git_host}:{base.port}"
 
@@ -231,7 +237,12 @@ else:
         (repo_paths(p)[0] for label, p in configured if label == "WP_RULES_REPO_URL"), ""
     )
     infra_path = next(
-        (repo_paths(p)[0] for label, p in configured if label == "WP_INFRA_REPO_URL"), ""
+        (
+            repo_paths(p)[0]
+            for label, p in configured
+            if label in ("WP_INFRA_REPO_URL", "PLATFORM_INFRA_REPO_URL")
+        ),
+        "",
     )
 
     # ── 短路径别名：客户端可以只写 `/wp-infra`，代理把上游公共上级目录补回去。──
@@ -256,7 +267,7 @@ else:
                 )
             else:
                 short_note = (
-                    "短路径别名未启用（两个仓库没有公共上级目录；可设 GIT_PROXY_SHORT_PREFIX）"
+                    "短路径别名未启用（已配置仓库没有公共上级目录；可设 GIT_PROXY_SHORT_PREFIX）"
                 )
         elif not PATH_SAFE.fullmatch(prefix):
             print(
@@ -269,7 +280,7 @@ else:
                 f"  ⚠ GIT_PROXY_SHORT_PREFIX={prefix!r} 不是所有仓库的公共前缀，短路径别名已关闭",
                 file=sys.stderr,
             )
-            short_note = "短路径别名已关闭（前缀不是两个仓库的公共前缀）"
+            short_note = "短路径别名已关闭（前缀不是所有已配置仓库的公共前缀）"
         else:
             aliases = [p[len(prefix):] for p in base_paths]
             if (
@@ -277,7 +288,7 @@ else:
                 or len(set(aliases)) != len(aliases)
             ):
                 print(
-                    "  ⚠ 短路径别名会重复或为空，已关闭（两个仓库同名 / 路径互相包含？）",
+                    "  ⚠ 短路径别名会重复或为空，已关闭（仓库同名 / 路径互相包含？）",
                     file=sys.stderr,
                 )
                 short_note = "短路径别名已关闭（别名重复或为空）"
@@ -292,9 +303,19 @@ else:
                 )
                 print("  · " + short_note)
 
-if configured and len(configured) == 1:
-    missing = "WP_INFRA_REPO_URL" if configured[0][0] == "WP_RULES_REPO_URL" else "WP_RULES_REPO_URL"
-    print(f"  ⚠ 只配置了一个仓库（缺 {missing}）：白名单只收已配置的那个", file=sys.stderr)
+if configured:
+    labels = {label for label, _ in configured}
+    if "WP_RULES_REPO_URL" not in labels:
+        print(
+            "  ⚠ 未配置 WP_RULES_REPO_URL：白名单没有规则仓，Gateway 拉不到 models",
+            file=sys.stderr,
+        )
+    if not ({"WP_INFRA_REPO_URL", "PLATFORM_INFRA_REPO_URL"} & labels):
+        print(
+            "  ⚠ 未配置 WP_INFRA_REPO_URL / PLATFORM_INFRA_REPO_URL：白名单没有 infra 仓，"
+            "Gateway 拉不到配置",
+            file=sys.stderr,
+        )
 
 # ── 路径前缀映射（GIT_PROXY_REPO_PREFIX）──
 # 配了它：前缀下**任意仓**都放行（仍只 info/refs / git-upload-pack / HEAD 三个只读端点），
@@ -303,11 +324,11 @@ if configured and len(configured) == 1:
 # 仍由 GIT_PROXY_ALLOW_CIDR 与 GIT_PROXY_CLIENT_CERT_VERIFY 把门。
 raw_repo_prefix = repo_prefix.strip()
 keyword = raw_repo_prefix.lower()
-# 默认（留空 / auto）= 用两个规则仓的**公共上级目录**（与短别名同一口径）。
+# 默认（留空 / auto）= 用已配置仓库的**公共上级目录**（与短别名同一口径）。
 # 为什么不写死一个客户路径：产品默认连 WP_RULES_REPO_URL 都是空的，把 `/dy-sec/...` 烘进默认值
 # 等于把一个客户的组结构写成产品行为。为什么不能默认关：模板仓、新增仓都得现场再配一次，
 # 而升级本身不会打开它（2026-11-05 现场就是这样：升级成功但 git clone 仍 404）。
-# 要恢复到「只放行两个显式仓库」：GIT_PROXY_REPO_PREFIX=off。
+# 要恢复到「只放行显式仓库」：GIT_PROXY_REPO_PREFIX=off。
 auto_mode = keyword in ("", "auto")
 auto_prefix = common_dir_prefix([repo_paths(p)[1] for _, p in configured]) if configured else ""
 if keyword in ("off", "none", "disable"):
@@ -338,7 +359,7 @@ if prefix_mode:
         short_regex = "/[A-Za-z0-9._~/-]+"
         short_rewrite = "^/(.*)$ " + pref + "/$1 last;"
         short_note = (
-            ("前缀映射（默认：两个规则仓的公共上级目录）" if auto_mode else "前缀映射")
+            ("前缀映射（默认：已配置规则/基建仓的公共上级目录）" if auto_mode else "前缀映射")
             + "：/<仓> → "
             + pref
             + "/<仓> —— 该前缀下所有仓可读，要收窄设 GIT_PROXY_REPO_PREFIX=off"
@@ -464,7 +485,7 @@ if raw_tpl:
                     f"  GATEWAY_PRJ_TPL_REPO = {raw_tpl}\n"
                     f"  Git Proxy 只提供：{covered_hint}\n"
                     "两种改法：\n"
-                    "  · 给 GIT_PROXY_REPO_PREFIX 开前缀映射（默认自动 = 两个规则仓的公共上级目录）；\n"
+                    "  · 给 GIT_PROXY_REPO_PREFIX 开前缀映射（默认自动 = 已配置规则/基建仓的公共上级目录）；\n"
                     "  · 或把 GATEWAY_PRJ_TPL_REPO 改成白名单里的完整路径。"
                 )
             print("  · 模板仓走本代理（白名单内）：" + raw_tpl)

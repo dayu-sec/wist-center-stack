@@ -180,25 +180,30 @@ gops sys localize
 
 #### 规则 / 配置仓库地址（本栈不带客户地址）
 
-`WP_RULES_REPO_URL` / `WP_INFRA_REPO_URL` 的产品默认值是**空** —— 模板里不写任何客户 / 仓库路径。
-两项都留空时中心可以正常启动，只是**规则能力不可用**：
+`WP_RULES_REPO_URL` / `WP_INFRA_REPO_URL` / `PLATFORM_INFRA_REPO_URL` 的产品默认值是**空** —— 模板里不写任何客户 / 仓库路径。
+规则仓 + 至少一个 infra 仓才启用发布入口；全空时中心可以正常启动，只是**规则能力不可用**：
 
 | 留空时 | 表现 |
 |---|---|
-| `[wparse_release]` | `enabled = false` → 发布页没有 ④ wparse-rules / ⑤ wparse-infra |
+| `[wparse_release]` | `enabled = false` → 发布页没有 ④ wparse-rules / ⑤ wparse-infra / ⑥ wparse-infra-platform |
 | Git Proxy 白名单 | 为空 → `info/refs` 等一律拒绝，网关 `project_remote` 拉不到规则 |
 | 包发布 / 网关管理 | 不受影响 |
 
-要启用时在 values 里补（示例，两个仓库必须**同主机**）：
+Gateway 支持两种部署模式（安装时确定，写入网关配置 `[deployment] mode`）：
+- **自建模式**（`self`，客户管理）用 `WP_INFRA_REPO_URL`；
+- **平台模式**（`platform`，运营平台管理）用 `PLATFORM_INFRA_REPO_URL`（留空则回落到 `WP_INFRA_REPO_URL`）。
+
+要启用时在 values 里补（示例，所有仓库必须**同主机**）：
 
 ```yaml
 # <ops-prj>/values/wist-center-stack/sys_value.yml
 WP_RULES_REPO_URL: https://cnb.cool/<组>/<项目>/wp-rules
-WP_INFRA_REPO_URL: https://cnb.cool/<组>/<项目>/wp-infra
+WP_INFRA_REPO_URL: https://cnb.cool/<组>/<项目>/wp-infra          # 自建模式
+PLATFORM_INFRA_REPO_URL: https://cnb.cool/<组>/<项目>/wp-infra-platform  # 平台模式（可选）
 ```
 
 - `localize` 会打一行提示（`wparse_release 关闭` / `Git Proxy 白名单为空`），不是报错；
-- 只配一个时发布入口保持关闭、Git Proxy 只放行已配的那个，并打印告警；
+- 规则仓缺失或 infra 仓全空时发布入口保持关闭、Git Proxy 只放行已配的仓库，并打印告警；
 - 模板里 `provider` 固定为 `cnb`（GitHub / manual 需要改中心的 `[wparse_release.repos]`）；
 - **升级注意**：老现场若一直靠默认值（values 里没写这两项），升级后会被置空 —— 升级前先显式写上。
 
@@ -249,8 +254,8 @@ hub_source_token: <wcr_…>
 Git Proxy 把 `wp_git_pub_*` 注入 `WP_GIT_AUTH_HEADER`（默认 `Authorization: Basic ...`）写进
 `configs/git-proxy/nginx.conf`；换 Git 提供商时只改 URL 与可选的头名，不改变量名。
 
-CNB 的权限坑（实测）：token 必须带 **`repo-code:r`**（读），作用域要覆盖 **两个仓库**
-（建在两个仓库的公共上级组上即可，例如 URL 是 `<组>/<项目>/wp-*` 就建在 `<组>` 上）。
+CNB 的权限坑（实测）：token 必须带 **`repo-code:r`**（读），作用域要覆盖 **所有已配置仓库**
+（建在它们的公共上级组上即可，例如 URL 是 `<组>/<项目>/wp-*` 就建在 `<组>` 上）。
 作用域不含某仓库时 CNB 返回 `Repository Not Found`（而不是 403），容易误判成“仓库写错”。
 
 - 中心配置里只写 `${SEC_CENTER_*}` 占位，由 `WIST_CENTER_SEC_FILE` 指向本文件解析；
@@ -282,7 +287,7 @@ docker compose --project-directory . -f sys/docker-compose.yml \
 
 #### Git Proxy 的短路径（`/<repo>` 也能拉）
 
-两个仓库 URL 的**公共上级目录**会被自动补上。例如仓库是 `cnb.cool/<组>/<项目>/wp-*`，
+已配置仓库 URL 的**公共上级目录**会被自动补上。例如仓库是 `cnb.cool/<组>/<项目>/wp-*`，
 公共上级就是 `<组>/<项目>`，于是下面两种写法等价（`git clone` 都可以）：
 
 ```text
@@ -291,9 +296,9 @@ https://<wp-git>:18082/wp-infra
 ```
 
 - 留空 = 自动推导；`GIT_PROXY_SHORT_PREFIX=off` 关闭；也可以显式写一个前缀
-  （必须**同时**是两个仓库的前缀，否则只告警并关闭别名，不阻断 localize）。
+  （必须是所有已配置仓库的公共前缀，否则只告警并关闭别名，不阻断 localize）。
 - **白名单没有变宽**：别名命中后 `rewrite ... last` 回到同一组全路径 location，仍然只放行
-  「两个仓库 × `info/refs` / `git-upload-pack` / `HEAD`」；`/wp-infra/objects/...` 之类仍是 404，
+  「已配置仓库 × `info/refs` / `git-upload-pack` / `HEAD`」；`/wp-infra/objects/...` 之类仍是 404，
   仍然没有「带 CNB token 的通用反代」。
 - 网关侧 `WPARSE_PROJECT_MODELS_REPO` / `WPARSE_PROJECT_INFRA_REPO` 可以随之写短地址。
   **升级顺序：先升 Center（本栈），再改网关侧的值** —— 旧 Center 不认短路径。
@@ -688,7 +693,7 @@ Center 仍保留三项与规则发布相关、且**与 WarpStation 解耦**的�
 
 | 能力 | 位置 | 说明 |
 |---|---|---|
-| tag 列表 | `[wparse_release]`（`sys/configs/center/wist-center.toml.tpl`） | 只读 CNB 仓库 tag；`WP_RULES_REPO_URL` / `WP_INFRA_REPO_URL` 配齐才启用 |
+| tag 列表 | `[wparse_release]`（`sys/configs/center/wist-center.toml.tpl`） | 只读 CNB 仓库 tag；`WP_RULES_REPO_URL` + 至少一个 infra 仓（`WP_INFRA_REPO_URL` / `PLATFORM_INFRA_REPO_URL`）才启用 |
 | 发布命令通道 | `wparse-proxy`（`${WPARSE_PROXY_HOST_PORT}:3101`）+ 命令队列 | 调用方投递命令 → `gwlinkd` 轮询 → 本机 `wparse` admin API |
 | 仓库只读代理 | `git-proxy`（`${GIT_PROXY_HOST_PORT}:8443`） | Gateway 的 `project_remote` 从这里拉规则/配置 |
 

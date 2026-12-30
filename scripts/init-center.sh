@@ -22,6 +22,9 @@
 #   VICTORIA_METRICS_URL   时序库地址（容器网络内服务名 victoria-metrics）
 #   GATEWAY_IMAGE          生成网关安装命令用的镜像（写进 [artifacts] gateway_image）
 #   GATEWAY_PRJ_TPL_REPO   网关部署工程模板仓库（写进 [artifacts] gateway_project_repo；安装脚本 clone 它）
+#   WP_RULES_REPO_URL / WP_INFRA_REPO_URL / PLATFORM_INFRA_REPO_URL  规则与基建发布仓库；
+#                          WP_INFRA_REPO_URL = 自建模式（客户管理），PLATFORM_INFRA_REPO_URL = 平台模式（运营平台管理）
+#   GIT_PROXY_PUBLIC_BASE / GIT_PROXY_DOMAIN / GIT_PROXY_HOST_PORT  Git Proxy 网关可达基址
 #
 # 幂等：CA 已存在即跳过（换公章会让所有已分发出去的信任根失效，须显式轮换）；
 #       value.json 内容与当前一致即不碰 mtime；密钥文件**只读不写**。
@@ -55,10 +58,15 @@ VICTORIA_METRICS_URL="${VICTORIA_METRICS_URL:-}"
 GATEWAY_IMAGE="${GATEWAY_IMAGE:-wist-gateway:latest}"
 # 网关部署工程模板仓库：`install-all` 脚本 clone 它来落工程（中心默认值见 wist-center 的 config）。
 GATEWAY_PRJ_TPL_REPO="${GATEWAY_PRJ_TPL_REPO:-https://wgc-git.beta.jingang.cloud/gateway-tx.git}"
-# 规则 / 配置发布入口：两个 repo 都配了才启用（tag 列表 + 发布都要有目标仓库）。
-# 只配一个时保持关闭，避免中心因为 repo 为空起不来；运维补齐后再重新 localize。
+# 规则 / 配置发布入口：规则仓 + 至少一个 infra 仓才启用（tag 列表 + 发布都要有目标仓库）。
+# 自建模式用 WP_INFRA_REPO_URL；平台模式用 PLATFORM_INFRA_REPO_URL（可同时配置）。
+# 缺规则仓或两者皆空时保持关闭，避免中心因为 repo 为空起不来；运维补齐后再重新 localize。
 WP_RULES_REPO_URL="${WP_RULES_REPO_URL:-}"
 WP_INFRA_REPO_URL="${WP_INFRA_REPO_URL:-}"
+PLATFORM_INFRA_REPO_URL="${PLATFORM_INFRA_REPO_URL:-}"
+GIT_PROXY_PUBLIC_BASE="${GIT_PROXY_PUBLIC_BASE:-}"
+GIT_PROXY_DOMAIN="${GIT_PROXY_DOMAIN:-}"
+GIT_PROXY_HOST_PORT="${GIT_PROXY_HOST_PORT:-18082}"
 # 程序访问凭据（wist-cred 验证方）：来自 vars 的 CREDENTIALS_ENABLED（'true' / 'false'）。
 # 兜底默认与 `sys/setting/vars.yml` 保持一致（默认开）——两边不一致会出现「配置渲染成
 # enabled=false、变量却是 true」这种静默错位。
@@ -124,20 +132,26 @@ for _flag in "${CREDENTIALS_ENABLED}" "${CREDENTIALS_REQUIRE_SIGNATURE}"; do
       ;;
   esac
 done
+WP_RULES_REPO_ENABLED="false"
+WP_INFRA_REPO_ENABLED="false"
+PLATFORM_INFRA_REPO_ENABLED="false"
+[[ -n "${WP_RULES_REPO_URL}" ]] && WP_RULES_REPO_ENABLED="true"
+[[ -n "${WP_INFRA_REPO_URL}" ]] && WP_INFRA_REPO_ENABLED="true"
+[[ -n "${PLATFORM_INFRA_REPO_URL}" ]] && PLATFORM_INFRA_REPO_ENABLED="true"
 WPARSE_RELEASE_ENABLED="false"
-if [[ -n "${WP_RULES_REPO_URL}" && -n "${WP_INFRA_REPO_URL}" ]]; then
+if [[ "${WP_RULES_REPO_ENABLED}" == "true" && ( "${WP_INFRA_REPO_ENABLED}" == "true" || "${PLATFORM_INFRA_REPO_ENABLED}" == "true" ) ]]; then
   WPARSE_RELEASE_ENABLED="true"
-elif [[ -n "${WP_RULES_REPO_URL}" || -n "${WP_INFRA_REPO_URL}" ]]; then
-  echo "  ⚠ 只配置了一个 Git repo（WP_RULES_REPO_URL / WP_INFRA_REPO_URL），wparse_release 保持关闭" >&2
+elif [[ "${WP_RULES_REPO_ENABLED}" == "true" || "${WP_INFRA_REPO_ENABLED}" == "true" || "${PLATFORM_INFRA_REPO_ENABLED}" == "true" ]]; then
+  echo "  ⚠ Git 仓库配置不完整（需要 WP_RULES_REPO_URL + 至少一个 infra 仓 WP_INFRA_REPO_URL / PLATFORM_INFRA_REPO_URL），wparse_release 保持关闭" >&2
 else
   # 产品默认值就是空（模板不绑定客户仓库），所以这里是**正常形态**而不是漏配 ——
-  # 但仍要说一句：否则「发布页没有 ④/⑤」会被当成中心坏了。
-  echo "  · 未配置 Git 仓库（WP_RULES_REPO_URL / WP_INFRA_REPO_URL）：wparse_release 关闭（发布页无 ④/⑤）" >&2
+  # 但仍要说一句：否则「发布页没有 ④/⑤/⑥」会被当成中心坏了。
+  echo "  · 未配置 Git 仓库（WP_RULES_REPO_URL / WP_INFRA_REPO_URL / PLATFORM_INFRA_REPO_URL）：wparse_release 关闭（发布页无 ④/⑤/⑥）" >&2
 fi
 # 这些 URL 会原样写进 value.json；含引号 / 反斜杠 / 换行会破坏 JSON，提前拒掉。
-case "${WP_RULES_REPO_URL}${WP_INFRA_REPO_URL}${GATEWAY_PRJ_TPL_REPO}${HUB_SOURCE_BASE_URL}${HUB_SOURCE_CA_FILE}" in
+case "${WP_RULES_REPO_URL}${WP_INFRA_REPO_URL}${PLATFORM_INFRA_REPO_URL}${GATEWAY_PRJ_TPL_REPO}${HUB_SOURCE_BASE_URL}${HUB_SOURCE_CA_FILE}" in
   *'"'* | *'\'* | *$'\n'* | *$'\r'*)
-    echo "错误：WP_RULES_REPO_URL / WP_INFRA_REPO_URL / GATEWAY_PRJ_TPL_REPO / HUB_SOURCE_BASE_URL / HUB_SOURCE_CA_FILE 含 JSON 非法字符（引号 / 反斜杠 / 换行）" >&2
+    echo "错误：WP_RULES_REPO_URL / WP_INFRA_REPO_URL / PLATFORM_INFRA_REPO_URL / GATEWAY_PRJ_TPL_REPO / HUB_SOURCE_BASE_URL / HUB_SOURCE_CA_FILE 含 JSON 非法字符（引号 / 反斜杠 / 换行）" >&2
     exit 1
     ;;
 esac
@@ -219,7 +233,6 @@ EXTRA_SANS="${API_WGC_DOMAIN}"
 
 # Git Proxy 的独立域名（可选）：网关拉规则的地址与它共享同一张叶证书，所以必须也进 SAN。
 # 留空 = 沿用 API_WGC_DOMAIN（过渡态地址带端口）。
-GIT_PROXY_DOMAIN="${GIT_PROXY_DOMAIN:-}"
 if [[ -n "${GIT_PROXY_DOMAIN}" ]]; then
   case "${GIT_PROXY_DOMAIN}" in
     *[!A-Za-z0-9.-]* | .* | *.)
@@ -232,6 +245,39 @@ if [[ -n "${GIT_PROXY_DOMAIN}" ]]; then
     EXTRA_SANS="${EXTRA_SANS},${GIT_PROXY_DOMAIN}"
   fi
 fi
+
+# Git Proxy 的网关可达基址：中心生成 install-all 脚本时用它拼 WPARSE_PROJECT_*_REPO
+# （Gateway 主机视角；wparse 从这里拉规则/配置）。显式 GIT_PROXY_PUBLIC_BASE 优先，
+# 否则按 GIT_PROXY_DOMAIN（缺省 API_WGC_DOMAIN）+ GIT_PROXY_HOST_PORT 推导；443 不带端口。
+case "${GIT_PROXY_HOST_PORT}" in
+  '' | *[!0-9]*)
+    echo "GIT_PROXY_HOST_PORT 不合法：'${GIT_PROXY_HOST_PORT}'（应为端口号）" >&2
+    exit 1
+    ;;
+esac
+if [[ -n "${GIT_PROXY_PUBLIC_BASE}" ]]; then
+  GIT_PROXY_BASE="${GIT_PROXY_PUBLIC_BASE%/}"
+else
+  _git_proxy_host="${GIT_PROXY_DOMAIN:-${API_WGC_DOMAIN}}"
+  if [[ "${GIT_PROXY_HOST_PORT}" == "443" ]]; then
+    GIT_PROXY_BASE="https://${_git_proxy_host}"
+  else
+    GIT_PROXY_BASE="https://${_git_proxy_host}:${GIT_PROXY_HOST_PORT}"
+  fi
+fi
+case "${GIT_PROXY_BASE}" in
+  http://* | https://*) ;;
+  *)
+    echo "GIT_PROXY_PUBLIC_BASE / GIT_PROXY_BASE 必须以 http:// 或 https:// 开头：'${GIT_PROXY_BASE}'" >&2
+    exit 1
+    ;;
+esac
+case "${GIT_PROXY_BASE}" in
+  *'"'* | *'\'* | *$'\n'* | *$'\r'*)
+    echo "GIT_PROXY_PUBLIC_BASE 含 JSON 非法字符（引号 / 反斜杠 / 换行）" >&2
+    exit 1
+    ;;
+esac
 
 # ── 1) 控制中心 CA（信任根 + 服务器证书）：缺失才生成，落站点身份目录 ──
 # control-center.pem 是分发给所有网关的信任根（control_center.trust_bundle）；
@@ -343,8 +389,13 @@ cat >"${tmp}" <<EOF
   "gateway_image": "${GATEWAY_IMAGE}",
   "gateway_prj_tpl_repo": "${GATEWAY_PRJ_TPL_REPO}",
   "wparse_release_enabled": ${WPARSE_RELEASE_ENABLED},
+  "wp_rules_repo_enabled": ${WP_RULES_REPO_ENABLED},
+  "wp_infra_repo_enabled": ${WP_INFRA_REPO_ENABLED},
+  "platform_infra_repo_enabled": ${PLATFORM_INFRA_REPO_ENABLED},
+  "git_proxy_base": "${GIT_PROXY_BASE}",
   "wp_rules_repo": "${WP_RULES_REPO_URL}",
   "wp_infra_repo": "${WP_INFRA_REPO_URL}",
+  "platform_infra_repo": "${PLATFORM_INFRA_REPO_URL}",
   "credentials_enabled": ${CREDENTIALS_ENABLED},
   "credentials_require_signature": ${CREDENTIALS_REQUIRE_SIGNATURE},
   "evidence_enabled": ${EVIDENCE_ENABLED},
