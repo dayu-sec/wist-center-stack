@@ -3,6 +3,13 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.32.1-alpha] - 2026-12-31
+
+### 跟版
+
+- `GATEWAY_WEB_IMAGE_TAG` `v0.82.7-alpha` → **`v0.82.8-alpha`**：网关控制台日志页文件
+  模糊过滤与完整绝对路径，调查时间本地化与「查看证据表」按钮不换行。
+
 ## [0.32.0-alpha] - 2026-12-30
 
 ### 跟版
