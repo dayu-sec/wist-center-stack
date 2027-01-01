@@ -3,6 +3,24 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.33.0-alpha] - 2027-01-02
+
+### 跟版
+
+- `CENTER_IMAGE_TAG` `v0.70.0-alpha` → **`v0.71.0-alpha`**：新增指令种类
+  `gateway.agent-fact-refresh`（发现快照立即重采）与单 Agent 下发入口；生成接入券支持
+  可选 `mode`（`self` / `platform`）。
+- `CENTER_WEB_IMAGE_TAG` `v0.50.0-alpha` → **`v0.51.0-alpha`**：新增「指令」页（列表 / 筛选 /
+  新建 / 取消 / 目标回执）、Agent 详情「其它指令」面板与发现快照立即重采入口；调查题面
+  补齐 `weak-passwords` 与三条迁出通道；接入券支持选择部署模式。
+- `GATEWAY_WEB_IMAGE_TAG` `v0.82.8-alpha` → **`v0.82.10-alpha`**：发现快照「立即触发」只向
+  已注册 Agent 下发 `refresh_facts`，快照每台机器新增 `registered` 字段。
+
+### 升级注意
+
+- 「发现快照（立即重采）」需配套 `wist-gateway ≥ 0.105.0-alpha` 与
+  `wist-gwlinkd ≥ 0.38.0-alpha`。
+
 ## [0.32.1-alpha] - 2026-12-31
 
 ### 跟版
