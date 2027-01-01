@@ -3,6 +3,13 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.34.0-alpha] - 2027-01-02
+
+### 跟版
+
+- `CENTER_WEB_IMAGE_TAG` `v0.51.0-alpha` → **`v0.52.0-alpha`**：「指令」页的
+  「发现快照（立即重采）」支持「该网关全体 Agent」下发范围（单网关，逐台展开）。
+
 ## [0.33.0-alpha] - 2027-01-02
 
 ### 跟版
