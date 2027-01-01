@@ -8,11 +8,11 @@ system:
 - name: GIT_PROXY_REGISTRY
   value: docker.io/library
 - name: CENTER_IMAGE_TAG
-  value: v0.70.0-alpha
+  value: v0.71.0-alpha
 - name: CENTER_WEB_IMAGE_TAG
-  value: v0.50.0-alpha
+  value: v0.51.0-alpha
 - name: GATEWAY_WEB_IMAGE_TAG
-  value: v0.82.8-alpha
+  value: v0.82.10-alpha
 - name: EVIDENCE_ENABLED
   value: 'false'
 - name: FIELD_API_URL
