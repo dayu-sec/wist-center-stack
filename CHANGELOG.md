@@ -3,6 +3,13 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.37.1-alpha] - 2027-01-02
+
+### 跟版
+
+- `GATEWAY_WEB_IMAGE_TAG` `v0.82.10-alpha` → **`v0.82.11-alpha`**：暴露面调查结果与外部地址
+  文案统一「可达」→「可访问」；「发现快照」页「立即触发」不再把未注册 Agent 的历史行计入待应用。
+
 ## [0.37.0-alpha] - 2027-01-02
 
 ### 跟版
