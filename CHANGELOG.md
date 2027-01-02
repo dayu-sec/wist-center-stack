@@ -3,6 +3,10 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.37.1-beta] - 2027-01-02
+
+与 `0.37.1-alpha` 内容相同，推进到 beta 通道（代码与制品内容无变化）。
+
 ## [0.37.1-alpha] - 2027-01-02
 
 ### 跟版
