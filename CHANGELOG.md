@@ -3,6 +3,15 @@
 本仓是 `wist-center`（中心后端）+ `wist-center-web`（管理前端）的一站式编排。
 版本以仓库根 `version.txt` 为权威，标签 `v<version>-<channel>`。
 
+## [0.37.0-alpha] - 2027-01-02
+
+### 跟版
+
+- `CENTER_IMAGE_TAG` `v0.72.0-alpha` → **`v0.73.0-alpha`**：暴露面调查派发回执带灯塔探测授权摘要
+  （含未签发的跳因）；通用 `/commands` 建带 `agent_id` 的指令前按目标网关核对 Agent 是否存在。
+- `CENTER_WEB_IMAGE_TAG` `v0.54.0-alpha` → **`v0.55.0-alpha`**：「指令」页展示派发回执里的灯塔探测
+  授权摘要（单条「立即下发」/ 批量「确认下发」后逐条列出签发结果与跳因）。
+
 ## [0.36.0-alpha] - 2027-01-02
 
 ### 跟版
